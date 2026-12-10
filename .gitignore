@@ -46,3 +46,10 @@ node_modules
 # Local Environments
 .venv/
 pyrightconfig.json
+
+# Private manuscripts, review feedback, local assets, and delivery archives
+ARTIGO/
+PARECERES BANCA TCC2/
+capa.jpg
+docs/*.zip
+docs/revision/*.zip

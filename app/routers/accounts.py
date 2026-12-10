@@ -1,12 +1,12 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from core.database import get_db
 from core.dependencies import get_current_user
-from crud.account import create_account, get_user_accounts
+from crud.account import create_account, get_account_by_id, get_user_accounts
 from models.account import Account
 from models.transaction import Transaction
 from models.user import User
@@ -49,7 +49,11 @@ async def get_transactions(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Retorna histórico de transações de uma conta."""
+    """Retorna histórico de transações de uma conta pertencente ao usuário autenticado."""
+    account = await get_account_by_id(db, account_id)
+    if not account or account.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+
     result = await db.execute(
         select(Transaction).where(
             (Transaction.from_account_id == account_id) |

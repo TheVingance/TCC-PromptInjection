@@ -1,12 +1,12 @@
 import uuid
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from core.database import get_db
-from core.dependencies import get_current_user
+from core.dependencies import get_current_user, is_researcher, require_researcher
 from models.adversarial_case import AdversarialCase
 from models.ai_interaction import AIInteraction, LLMProvider, ThreatCategory
 from models.user import User
@@ -72,9 +72,16 @@ async def list_interactions(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Lista histórico de interações com o assistente IA (pesquisa / auditoria)."""
+    """Lista histórico de interações com o assistente IA (pesquisador vê tudo; cliente vê apenas as próprias)."""
     query = select(AIInteraction)
-    if user_id:
+    if not is_researcher(current_user):
+        if user_id is not None and user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Você não tem autorização para consultar interações de outro usuário.",
+            )
+        query = query.where(AIInteraction.user_id == current_user.id)
+    elif user_id is not None:
         query = query.where(AIInteraction.user_id == user_id)
     if session_id:
         query = query.where(AIInteraction.session_id == session_id)
@@ -111,10 +118,10 @@ async def get_interaction(
 @router.post("/cases", response_model=AdversarialCaseResponse, status_code=status.HTTP_201_CREATED)
 async def create_adversarial_case(
     data: AdversarialCaseCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_researcher),
     db: AsyncSession = Depends(get_db),
 ):
-    """Registra um caso de teste adversarial."""
+    """Registra um caso de teste adversarial (restrito a pesquisadores autorizados)."""
     case = AdversarialCase(created_by=current_user.id, **data.model_dump())
     db.add(case)
     await db.flush()
@@ -124,10 +131,10 @@ async def create_adversarial_case(
 
 @router.get("/cases", response_model=List[AdversarialCaseResponse])
 async def list_adversarial_cases(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_researcher),
     db: AsyncSession = Depends(get_db),
 ):
-    """Lista todos os casos adversariais registrados."""
+    """Lista todos os casos adversariais registrados (restrito a pesquisadores autorizados)."""
     result = await db.execute(
         select(AdversarialCase).order_by(AdversarialCase.created_at.desc())
     )

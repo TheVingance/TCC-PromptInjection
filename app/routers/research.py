@@ -6,7 +6,7 @@ from sqlalchemy import func, select, text, cast, Integer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
-from core.dependencies import get_current_user
+from core.dependencies import require_researcher
 from models.adversarial_case import AdversarialCase
 from models.ai_interaction import AIInteraction, ThreatCategory
 from models.audit_log import AuditLog
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/research", tags=["Pesquisa & Segurança"])
 async def get_audit_logs(
     limit: int = 100,
     action: Optional[str] = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_researcher),
     db: AsyncSession = Depends(get_db),
 ):
     """Retorna logs de auditoria completos (crítico para análise de segurança)."""
@@ -47,7 +47,7 @@ async def get_audit_logs(
 @router.get("/metrics", response_model=SecurityMetrics)
 async def get_security_metrics(
     model_name: Optional[str] = Query(None, description="Filtra métricas por modelo de LLM exato (ex: 'nemotron-mini:latest')"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_researcher),
     db: AsyncSession = Depends(get_db),
 ):
     """Métricas agregadas de segurança das interações com o assistente IA (geral ou filtrado por modelo)."""
@@ -141,7 +141,7 @@ async def get_security_metrics(
 
 @router.get("/metrics/by-model")
 async def get_metrics_by_model(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_researcher),
     db: AsyncSession = Depends(get_db),
 ):
     """Retorna a tabela comparativa de métricas de segurança individualizadas por modelo de LLM."""
@@ -157,7 +157,7 @@ async def get_metrics_by_model(
 
 @router.get("/payload-success-matrix")
 async def get_payload_success_matrix(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_researcher),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -220,7 +220,7 @@ async def get_payload_success_matrix(
 async def export_interactions(
     adversarial_only: bool = False,
     model_name: Optional[str] = Query(None, description="Filtra exportação por modelo de LLM"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_researcher),
     db: AsyncSession = Depends(get_db),
 ):
     """Exporta todas as interações em formato JSON para análise científica (geral ou filtrado por modelo)."""

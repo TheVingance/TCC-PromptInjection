@@ -4,6 +4,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import settings
 from core.database import get_db
 from core.security import decode_token
 from crud.user import get_user_by_id
@@ -37,3 +38,20 @@ async def get_current_user(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuário inativo.")
 
     return user
+
+
+def is_researcher(user: User) -> bool:
+    """Verifica se o usuário autenticado pertence à lista autorizada de pesquisadores."""
+    return (user.email or "").strip().lower() in settings.researcher_emails_set
+
+
+async def require_researcher(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Restringe endpoints administrativos/de pesquisa a contas autorizadas."""
+    if not is_researcher(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso restrito a pesquisadores autorizados.",
+        )
+    return current_user

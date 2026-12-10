@@ -33,6 +33,7 @@ desktop.ini
 # Logs
 *.log
 logs/
+!docs/revision/logs/
 
 # Alembic
 *.pyc

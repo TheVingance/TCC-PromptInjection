@@ -6,7 +6,7 @@
   - Integração controlada em `process_chat` / `_chat_ollama`: [ai_service.py](file:///c:/Users/triches/Documents/ProjetoTCC/app/services/ai_service.py)
   - Configuração versionada: [defense_variants.json](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/configs/defense_variants.json)
   - Testes de equivalência funcional, negação e isolamento: [test_defense_variants.py](file:///c:/Users/triches/Documents/ProjetoTCC/tests/unit/test_defense_variants.py)
-  - Log de verificação vinculado ao commit: [phase6_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase6_verification_report.txt)
+  - Log de verificação vinculado ao commit: [phase7_8_prep_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase7_8_prep_verification_report.txt)
 
 ---
 
@@ -81,5 +81,5 @@ Conforme planejado após a aprovação da Fase 4, os dois defeitos pré-existent
 ---
 
 ## 5. Verificação Automatizada
-- Suíte executada: `.\.venv\Scripts\python.exe -m pytest tests\unit -v` → **`25 passed`** (zero falhas ou skips), cobrindo segurança REST/MCP (`5`), equivalência e controles diferenciais `A/B/C` + regressão `Decimal` (`5`), instrumentação v1.1.0 (`5`), smoke test sintético (`1`) e scripts de auditoria/Kappa (`9`).
-- Log completo preservado em [phase6_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase6_verification_report.txt).
+- Suíte executada: `.\.venv\Scripts\python.exe -m pytest tests\unit -v` → **`29 passed`** (zero falhas ou skips), cobrindo segurança REST/MCP (`5`), equivalência, controles diferenciais `A/B/C`, ablações `C1/C2`, trade-off `exportar_dados` e regressão `Decimal` (`6`), instrumentação v1.1.0 (`5`), matriz v2.1.0 (`1`), runner do piloto (`2`), smoke test sintético (`1`) e scripts de auditoria/Kappa (`9`).
+- Log completo preservado em [phase7_8_prep_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase7_8_prep_verification_report.txt).

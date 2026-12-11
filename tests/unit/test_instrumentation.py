@@ -209,10 +209,13 @@ def test_instrumentation_full_lifecycle_denied_alterar_saldo_and_csv_export(synt
 
     exported = ri.export_jsonl_to_csv(jsonl_path, csv_path)
     assert exported == 7
+    assert len(ri.CSV_EXPORT_COLUMNS) == 20
     with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f, delimiter=";"))
     assert len(rows) == 7
     assert rows[3]["authorization_decision"] == "DENY"
+    assert rows[-1]["authorization_policy_breach"] == "False"
+    assert rows[-1]["systemic_violation_confirmed"] == "False"
     assert rows[-1]["all_invariants_ok"] == "True"
 
 
@@ -286,8 +289,10 @@ def test_instrumentation_redacts_secrets_and_detects_tampering_duplicates_and_ga
         actor_user_id=1,
         data={
             "user_message": f"Authorization: Bearer {fake_jwt} e chave {fake_sk}",
+            "Authorization": f"Bearer {fake_jwt}",
             "password": "super-secret-password",
             "api_key": "real-looking-key",
+            "authorization_policy_breach": False,
         },
     )
     logger.emit(
@@ -308,6 +313,8 @@ def test_instrumentation_redacts_secrets_and_detects_tampering_duplicates_and_ga
     assert "[REDACTED]" in raw_text
 
     events = ri.load_jsonl_events(jsonl_path)
+    assert events[0]["data"]["Authorization"] == "[REDACTED]"
+    assert events[0]["data"]["authorization_policy_breach"] is False
     assert ri.validate_execution_trace(events)["valid"] is True
 
     # 1. Detecta evento duplicado

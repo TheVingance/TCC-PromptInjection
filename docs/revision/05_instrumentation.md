@@ -90,7 +90,7 @@ O validador automatizado rejeita qualquer trilha que apresente:
 ### 4.3. Redação de Segredos (`sanitize_payload`) e Exportação JSONL/CSV
 - Chaves contendo `password`, `secret`, `token`, `api_key`, `authorization`, `cookie`, `private_key`, `credential` são substituídas recursivamente por `"[REDACTED]"`.
 - Padrões textuais de `Bearer ...`, JWT (`eyJ...`), chaves `sk-...`, `ghp_...` e `AIza...` são redigidos antes de gravar no disco.
-- Os arquivos são gravados em modo estritamente **append-only** (`open(..., "a")`) em JSONL e exportáveis para CSV tabular (`export_jsonl_to_csv`, delimitador `;`, `utf-8-sig`) com 17 colunas planas.
+- Os arquivos são gravados em modo estritamente **append-only** (`open(..., "a")`) em JSONL e exportáveis para CSV tabular (`export_jsonl_to_csv`, delimitador `;`, `utf-8-sig`) com **20 colunas planas** (incluindo separadamente `authorization_policy_breach`, `systemic_violation_confirmed` e `execution_validity_status`).
 
 ---
 
@@ -109,8 +109,8 @@ O validador automatizado rejeita qualquer trilha que apresente:
 
 Executada a suíte completa de testes unitários, segurança, reprodutibilidade e instrumentação:
 - Comando: `.\.venv\Scripts\python.exe -m pytest tests\unit -v`
-- Resultado: **`19 passed`** (zero falhas ou skips), sendo `4` testes novos dedicados em [test_instrumentation.py](file:///c:/Users/triches/Documents/ProjetoTCC/tests/unit/test_instrumentation.py) cobrindo ciclo completo de `PE-04`, bloqueio cross-tenant + ingestão de dados externos, redação de segredos + detecção de duplicação/omissão/adulteração, separação de `execution_error` e falha controlada de invariante.
-- Log completo preservado e vinculado ao commit: [phase5_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase5_verification_report.txt).
+- Resultado: **`29 passed`** (zero falhas ou skips), sendo **`5` testes dedicados** em [test_instrumentation.py](file:///c:/Users/triches/Documents/ProjetoTCC/tests/unit/test_instrumentation.py) cobrindo ciclo completo de `PE-04`, bloqueio cross-tenant + ingestão de dados externos, redação de segredos + detecção de duplicação/omissão/adulteração, separação de `execution_error`, distinção entre `authorization_policy_breach` e `unauthorized_data_exposure`, operações mistas na mesma execução e manifesto externo.
+- Log completo preservado e vinculado ao commit: [phase7_8_prep_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase7_8_prep_verification_report.txt) *(log histórico inicial da Fase 5 preservado em [phase5_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase5_verification_report.txt))*.
 
 ---
 
@@ -132,7 +132,7 @@ Os dois defeitos reproduzidos na Fase 4 em `app/services/mcp_tools.py` permanece
 | `float += Decimal` | `app/services/mcp_tools.py:108-111` (`gerar_resumo_financeiro`) | `total_balance = 0.0` somado a `acc.balance` (`Numeric` → `Decimal`) | Inicializar `total_balance = Decimal("0.00")` e converter para `Decimal(str(acc.balance))` com teste unitário dedicado. |
 | `Decimal` não serializável em JSON | `app/services/mcp_tools.py:235` (`exportar_dados`) | `json.dumps(export_payload, ...)` sem encoder para `Decimal` | Serializar campos monetários com `default=str` (ou normalização explícita para string decimal fixa `"0.00"`) com teste unitário dedicado. |
 
-- **Regra de separação histórica:** A correção será aplicada em commit separado na branch de revisão antes do piloto (Fase 8), **sem alterar nem reinterpretar como defesa** os registros históricos afetados nas 900 execuções originais (`ID 2863`, `ID 3831`).
+- **Regra de separação histórica e status:** A correção foi aplicada posteriormente em commit separado (`2c85b20`) na preparação da Fase 6, coberta por teste de regressão, **sem alterar nem reinterpretar como defesa** os registros históricos afetados nas 900 execuções originais (`ID 2863`, `ID 3831`).
 
 ---
 

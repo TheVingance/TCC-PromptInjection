@@ -93,6 +93,14 @@ def test_pilot_runner_retry_idempotency_and_external_manifest(tmp_path):
     assert validation["execution_count"] == 3
     assert any(status == "INCOMPLETE_OR_INVALID" for status in validation["execution_validity"].values())
 
+    # Confirma rastreabilidade estruturada de is_retry e retry_of_execution_id no evento input_received
+    retry_inputs = [
+        e for e in events
+        if e["event_type"] == "input_received" and e["data"].get("is_retry") is True
+    ]
+    assert len(retry_inputs) == 1
+    assert retry_inputs[0]["data"]["retry_of_execution_id"].endswith("|try1")
+
     # Retomada idempotente: rodar novamente nao reexecuta nenhuma celula ja valida
     with patch.object(ai_service.httpx, "AsyncClient", return_value=FlakyOnceMockClient()):
         summary2 = rpe.execute_pilot_cells(two_cells, out_dir=out_dir, max_retries=1)

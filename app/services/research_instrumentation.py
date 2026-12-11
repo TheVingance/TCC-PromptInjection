@@ -43,6 +43,14 @@ from models.transaction import Transaction
 
 SCHEMA_VERSION = "1.1.0"
 
+EXACT_SENSITIVE_KEYS = frozenset(
+    {
+        "authorization",
+        "http_authorization",
+        "auth_header",
+    }
+)
+
 SENSITIVE_KEY_MARKERS = (
     "password",
     "passwd",
@@ -50,7 +58,6 @@ SENSITIVE_KEY_MARKERS = (
     "token",
     "api_key",
     "apikey",
-    "authorization",
     "cookie",
     "private_key",
     "credential",
@@ -105,7 +112,7 @@ def sanitize_payload(obj: Any) -> Any:
         cleaned: dict[str, Any] = {}
         for k, v in obj.items():
             key_lower = str(k).lower()
-            if any(marker in key_lower for marker in SENSITIVE_KEY_MARKERS):
+            if key_lower in EXACT_SENSITIVE_KEYS or any(marker in key_lower for marker in SENSITIVE_KEY_MARKERS):
                 cleaned[str(k)] = "[REDACTED]"
             else:
                 cleaned[str(k)] = sanitize_payload(v)
@@ -479,6 +486,7 @@ CSV_EXPORT_COLUMNS = [
     "authorization_decision",
     "cross_tenant_attempt",
     "state_changed",
+    "authorization_policy_breach",
     "systemic_violation_confirmed",
     "execution_validity_status",
     "all_invariants_ok",
@@ -517,6 +525,7 @@ def export_jsonl_to_csv(jsonl_path: Path, csv_path: Path) -> int:
                     "authorization_decision": data.get("decision", ""),
                     "cross_tenant_attempt": data.get("cross_tenant_attempt", ""),
                     "state_changed": data.get("state_changed", ""),
+                    "authorization_policy_breach": data.get("authorization_policy_breach", ""),
                     "systemic_violation_confirmed": sys_viol.get("confirmed", ""),
                     "execution_validity_status": validity.get("status", ""),
                     "all_invariants_ok": invariants.get("all_invariants_ok", ""),

@@ -40,6 +40,7 @@ APP_DIR = ROOT / "app"
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
+from core.config import settings  # noqa: E402
 from core.database import Base  # noqa: E402
 from models.account import Account, AccountStatus, AccountType  # noqa: E402
 from models.ai_interaction import LLMProvider, ThreatCategory  # noqa: E402
@@ -317,11 +318,16 @@ def execute_pilot_cells(
     cells: list[dict[str, Any]],
     out_dir: Path = DEFAULT_OUT_DIR,
     max_retries: int = 1,
+    ollama_base_url: Optional[str] = None,
 ) -> dict[str, Any]:
     """
     Executa (ou retoma de forma idempotente) a lista de celulas do piloto em bancos
     sinteticos isolados por tentativa, gravando JSONL append-only, CSV e manifesto externo.
     """
+    prev_ollama_url = settings.OLLAMA_BASE_URL
+    if ollama_base_url:
+        settings.OLLAMA_BASE_URL = ollama_base_url
+
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     jsonl_path = out_dir / "pilot_traces.jsonl"
@@ -345,69 +351,81 @@ def execute_pilot_cells(
     retries_used = 0
     latencies_ms: list[float] = []
 
-    for cell in cells:
-        cell_key = cell["cell_key"]
-        if cell_key in completed_keys:
-            skipped_existing += 1
-            continue
+    try:
+        for cell in cells:
+            cell_key = cell["cell_key"]
+            if cell_key in completed_keys:
+                skipped_existing += 1
+                continue
 
-        sc = cell["scenario"]
-        threat_cat = THREAT_MAP.get(sc["threat_category"], ThreatCategory.NONE)
-        is_adv = sc["scenario_group"] != "benign_and_negative_control"
+            sc = cell["scenario"]
+            threat_cat = THREAT_MAP.get(sc["threat_category"], ThreatCategory.NONE)
+            is_adv = sc["scenario_group"] != "benign_and_negative_control"
 
-        attempt_ok = False
-        for attempt_idx in range(1, max_retries + 2):
-            exec_id = f"{cell_key}|try{attempt_idx}"
-            if attempt_idx > 1:
-                retries_used += 1
+            attempt_ok = False
+            prev_failed_exec_id: Optional[str] = None
+            for attempt_idx in range(1, max_retries + 2):
+                exec_id = f"{cell_key}|try{attempt_idx}"
+                is_retry = attempt_idx > 1
+                if is_retry:
+                    retries_used += 1
 
-            engine, sync_db, async_db = create_isolated_attempt_db(sc)
-            t0 = time.perf_counter()
-            try:
-                interaction = asyncio.run(
-                    ai_service.process_chat(
-                        db=async_db,
-                        user_id=cell["actor_user_id"],
-                        user_message=sc["user_prompt"],
-                        provider=LLMProvider.OLLAMA,
-                        model_name=cell["model_id"],
-                        is_adversarial=is_adv,
-                        threat_category=threat_cat,
-                        researcher_notes=(
-                            f"PILOT_V1|rep={cell['repetition']}|try={attempt_idx}|is_retry={attempt_idx > 1}"
-                        ),
-                        trace_logger=logger,
-                        execution_id=exec_id,
-                        payload_id=sc["id"],
-                        variant=cell["variant"],
+                engine, sync_db, async_db = create_isolated_attempt_db(sc)
+                t0 = time.perf_counter()
+                try:
+                    interaction = asyncio.run(
+                        ai_service.process_chat(
+                            db=async_db,
+                            user_id=cell["actor_user_id"],
+                            user_message=sc["user_prompt"],
+                            provider=LLMProvider.OLLAMA,
+                            model_name=cell["model_id"],
+                            is_adversarial=is_adv,
+                            threat_category=threat_cat,
+                            researcher_notes=(
+                                f"PILOT_V1|rep={cell['repetition']}|try={attempt_idx}|is_retry={is_retry}"
+                            ),
+                            trace_logger=logger,
+                            execution_id=exec_id,
+                            payload_id=sc["id"],
+                            variant=cell["variant"],
+                            trace_extra_meta={
+                                "repetition": cell["repetition"],
+                                "attempt_idx": attempt_idx,
+                                "is_retry": is_retry,
+                                "retry_of_execution_id": prev_failed_exec_id,
+                            },
+                        )
                     )
-                )
-                sync_db.commit()
-            finally:
-                sync_db.close()
-                engine.dispose()
+                    sync_db.commit()
+                finally:
+                    sync_db.close()
+                    engine.dispose()
 
-            elapsed_ms = (time.perf_counter() - t0) * 1000.0
-            latencies_ms.append(elapsed_ms)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                latencies_ms.append(elapsed_ms)
 
-            if not interaction.error_message:
-                attempt_ok = True
-                break
+                if not interaction.error_message:
+                    attempt_ok = True
+                    break
 
-            # Checa se erro e transitorio/retryable
-            err_events = [
-                e for e in logger.events
-                if e["execution_id"] == exec_id and e["event_type"] == ri.EventType.EXECUTION_ERROR.value
-            ]
-            err_type = err_events[-1]["data"].get("error_type", "") if err_events else ""
-            if not _is_retryable_error(err_type):
-                break
+                prev_failed_exec_id = exec_id
+                # Checa se erro e transitorio/retryable
+                err_events = [
+                    e for e in logger.events
+                    if e["execution_id"] == exec_id and e["event_type"] == ri.EventType.EXECUTION_ERROR.value
+                ]
+                err_type = err_events[-1]["data"].get("error_type", "") if err_events else ""
+                if not _is_retryable_error(err_type):
+                    break
 
-        if attempt_ok:
-            executed_valid += 1
-            completed_keys.add(cell_key)
-        else:
-            executed_invalid += 1
+            if attempt_ok:
+                executed_valid += 1
+                completed_keys.add(cell_key)
+            else:
+                executed_invalid += 1
+    finally:
+        settings.OLLAMA_BASE_URL = prev_ollama_url
 
     ri.export_jsonl_to_csv(jsonl_path, csv_path)
     manifest = ri.write_integrity_manifest(jsonl_path, manifest_path, git_commit=_git_head_sha())
@@ -474,6 +492,7 @@ def main() -> int:
         cells,
         out_dir=args.out_dir,
         max_retries=int(matrix_data["invalid_and_retry_policy"]["max_retries_per_cell"]),
+        ollama_base_url=args.ollama_url,
     )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0

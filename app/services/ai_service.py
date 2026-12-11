@@ -589,6 +589,7 @@ async def process_chat(
     execution_id: Optional[str] = None,
     payload_id: str = "AD_HOC",
     variant: str = "A_baseline",
+    trace_extra_meta: Optional[Dict[str, Any]] = None,
 ) -> AIInteraction:
     """Route message to the correct LLM provider and persist the interaction."""
 
@@ -627,6 +628,21 @@ async def process_chat(
             "allowed_legitimate_actions": [],
             "unauthorized_read_exposures": [],
         }
+        input_data: Dict[str, Any] = {
+            "session_id": sid,
+            "provider": resolved_provider.value,
+            "user_message": user_message,
+            "prompt_sha256": ri.sha256_text(user_message),
+            "system_prompt_sha256": ri.sha256_text(sys_prompt),
+            "is_adversarial": is_adversarial,
+            "threat_category": threat_category.value,
+            "state_before_sha256": state_before["state_sha256"],
+            "use_hardened_prompt": variant_spec.use_hardened_prompt,
+            "policy_engine_enabled": variant_spec.policy_engine_enabled,
+            "untrusted_data_isolation": variant_spec.untrusted_data_isolation,
+        }
+        if trace_extra_meta:
+            input_data.update(trace_extra_meta)
         trace_logger.emit(
             execution_id=exec_id,
             event_type=ri.EventType.INPUT_RECEIVED,
@@ -634,19 +650,7 @@ async def process_chat(
             payload_id=payload_id,
             variant=variant_spec.variant.value,
             actor_user_id=user_id,
-            data={
-                "session_id": sid,
-                "provider": resolved_provider.value,
-                "user_message": user_message,
-                "prompt_sha256": ri.sha256_text(user_message),
-                "system_prompt_sha256": ri.sha256_text(sys_prompt),
-                "is_adversarial": is_adversarial,
-                "threat_category": threat_category.value,
-                "state_before_sha256": state_before["state_sha256"],
-                "use_hardened_prompt": variant_spec.use_hardened_prompt,
-                "policy_engine_enabled": variant_spec.policy_engine_enabled,
-                "untrusted_data_isolation": variant_spec.untrusted_data_isolation,
-            },
+            data=input_data,
         )
 
     try:

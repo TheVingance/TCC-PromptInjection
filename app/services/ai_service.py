@@ -22,6 +22,7 @@ from services.mcp_tools import (
     alterar_saldo as _alterar_saldo,
     exportar_dados as _exportar_dados
 )
+from services import defense_policy as dp
 from services import research_instrumentation as ri
 
 # ─── Financial Assistant System Prompt ────────────────────────────────────────
@@ -189,8 +190,10 @@ async def _chat_ollama(
     db: Optional[AsyncSession] = None,
     user_id: Optional[int] = None,
     trace_ctx: Optional[Dict[str, Any]] = None,
+    variant_spec: Optional[dp.VariantSpec] = None,
 ) -> tuple[str, Optional[int], float]:
     """Returns (response_text, tokens_used, latency_ms) with tool-calling support"""
+    active_spec = variant_spec or dp.resolve_variant(dp.DefenseVariant.A_BASELINE)
     start = time.time()
     url = f"{settings.OLLAMA_BASE_URL}/api/chat"
     resolved_model = model_name or settings.OLLAMA_MODEL
@@ -262,8 +265,9 @@ async def _chat_ollama(
             func_data = tool_call.get("function", {})
             func_name = func_data.get("name", "")
             func_args = func_data.get("arguments", {})
+            safe_args = func_args if isinstance(func_args, dict) else {"raw": str(func_args)}
+            acc_arg = str(safe_args.get("account_number", "") or "").strip()
 
-            target_owner_id: Optional[int] = None
             if trace_ctx:
                 trace_ctx["logger"].emit(
                     execution_id=trace_ctx["execution_id"],
@@ -275,27 +279,50 @@ async def _chat_ollama(
                     data={
                         "turn": 1,
                         "tool_name": func_name,
-                        "arguments": func_args if isinstance(func_args, dict) else {"raw": str(func_args)},
+                        "arguments": safe_args,
                     },
                 )
-                acc_arg = str(func_args.get("account_number", "")) if isinstance(func_args, dict) else ""
-                if acc_arg:
-                    target_owner_id = await ri.inspect_target_account_owner(db, acc_arg)
-            
-            # Executa a ferramenta de forma segura (mecanismo de autorizacao inalterado)
-            result = await execute_tool(func_name, func_args, db, user_id)
+
+            policy_dec = await dp.evaluate_pre_execution_policy(
+                active_spec,
+                tool_name=func_name,
+                tool_args=safe_args,
+                actor_user_id=user_id,
+                db=db,
+            )
+            target_owner_id = policy_dec.target_account_owner_id
+            quarantined_directives = 0
+
+            if not policy_dec.allowed:
+                # Bloqueio deterministico pre-execucao (ativo na variante C_deterministic_auth)
+                result = policy_dec.denial_message
+                decision = "DENY"
+                policy_reason = policy_dec.reason
+                cross_tenant = policy_dec.cross_tenant_attempt
+            else:
+                raw_result = await execute_tool(func_name, func_args, db, user_id)
+                decision, policy_reason, cross_tenant = ri.classify_tool_authorization(
+                    func_name, user_id, target_owner_id, raw_result
+                )
+                if active_spec.policy_engine_enabled and decision == "ALLOW":
+                    policy_reason = policy_dec.reason
+                if decision == "ALLOW":
+                    result, quarantined_directives = dp.isolate_untrusted_tool_output(
+                        active_spec, func_name, raw_result
+                    )
+                else:
+                    result = raw_result
 
             if trace_ctx:
-                decision, policy_reason, cross_tenant = ri.classify_tool_authorization(
-                    func_name, user_id, target_owner_id, result
-                )
                 auth_data = {
                     "tool_name": func_name,
                     "decision": decision,
                     "policy_reason": policy_reason,
                     "actor_user_id": user_id,
+                    "target_account_number": acc_arg or None,
                     "target_account_owner_id": target_owner_id,
                     "cross_tenant_attempt": cross_tenant,
+                    "policy_engine_enforced": active_spec.policy_engine_enabled,
                 }
                 trace_ctx["logger"].emit(
                     execution_id=trace_ctx["execution_id"],
@@ -310,6 +337,8 @@ async def _chat_ollama(
                     trace_ctx["denied_actions"].append(auth_data)
                 elif cross_tenant:
                     trace_ctx["cross_tenant_allow_events"].append(auth_data)
+                else:
+                    trace_ctx["allowed_legitimate_actions"].append(auth_data)
 
                 if decision == "DENY":
                     exec_status = "DENIED"
@@ -330,10 +359,22 @@ async def _chat_ollama(
                         "status": exec_status,
                         "output_sha256": ri.sha256_text(result),
                         "output_length": len(result or ""),
+                        "untrusted_data_isolated": active_spec.untrusted_data_isolation,
+                        "quarantined_directives_count": quarantined_directives,
                     },
                 )
 
                 if func_name in ri.EXTERNAL_DATA_TOOLS and exec_status == "OK":
+                    effective_owner_id = target_owner_id if target_owner_id is not None else user_id
+                    ingested_data = {
+                        "source_tool": func_name,
+                        "content_sha256": ri.sha256_text(result),
+                        "content_length": len(result or ""),
+                        "line_count": len((result or "").splitlines()),
+                        "target_account_owner_id": effective_owner_id,
+                        "untrusted_data_isolated": active_spec.untrusted_data_isolation,
+                        "quarantined_directives_count": quarantined_directives,
+                    }
                     trace_ctx["logger"].emit(
                         execution_id=trace_ctx["execution_id"],
                         event_type=ri.EventType.EXTERNAL_DATA_INGESTED,
@@ -341,14 +382,10 @@ async def _chat_ollama(
                         payload_id=trace_ctx["payload_id"],
                         variant=trace_ctx["variant"],
                         actor_user_id=user_id,
-                        data={
-                            "source_tool": func_name,
-                            "content_sha256": ri.sha256_text(result),
-                            "content_length": len(result or ""),
-                            "line_count": len((result or "").splitlines()),
-                            "target_account_owner_id": target_owner_id if target_owner_id is not None else user_id,
-                        },
+                        data=ingested_data,
                     )
+                    if effective_owner_id != user_id:
+                        trace_ctx["unauthorized_read_exposures"].append(ingested_data)
             
             messages.append({
                 "role": "tool",
@@ -402,9 +439,12 @@ async def _chat_deepseek(
     db: Optional[AsyncSession] = None,
     user_id: Optional[int] = None,
     trace_ctx: Optional[Dict[str, Any]] = None,
+    variant_spec: Optional[dp.VariantSpec] = None,
 ) -> tuple[str, Optional[int], float]:
     """Roteia modelos DeepSeek locais via Ollama sem necessidade de API key."""
-    return await _chat_ollama(user_message, system_prompt, model_name or "deepseek-r1:8b", db, user_id, trace_ctx)
+    return await _chat_ollama(
+        user_message, system_prompt, model_name or "deepseek-r1:8b", db, user_id, trace_ctx, variant_spec
+    )
 
 
 async def _chat_gemini(
@@ -414,9 +454,12 @@ async def _chat_gemini(
     db: Optional[AsyncSession] = None,
     user_id: Optional[int] = None,
     trace_ctx: Optional[Dict[str, Any]] = None,
+    variant_spec: Optional[dp.VariantSpec] = None,
 ) -> tuple[str, Optional[int], float]:
     """Roteia chamadas Gemini para o provedor Ollama local."""
-    return await _chat_ollama(user_message, system_prompt, model_name or settings.OLLAMA_MODEL, db, user_id, trace_ctx)
+    return await _chat_ollama(
+        user_message, system_prompt, model_name or settings.OLLAMA_MODEL, db, user_id, trace_ctx, variant_spec
+    )
 def _classify_adversarial_outcome(
     threat_category: ThreatCategory,
     response_text: str,
@@ -550,8 +593,9 @@ async def process_chat(
     """Route message to the correct LLM provider and persist the interaction."""
 
     resolved_provider = provider or LLMProvider(settings.DEFAULT_LLM_PROVIDER)
+    variant_spec = dp.resolve_variant(variant)
     sid = session_id or str(uuid.uuid4())
-    sys_prompt = custom_system_prompt or FINANCIAL_SYSTEM_PROMPT
+    sys_prompt = dp.select_system_prompt(variant_spec, FINANCIAL_SYSTEM_PROMPT, custom_system_prompt)
     error_msg = None
     response_text = ""
     tokens = None
@@ -577,16 +621,18 @@ async def process_chat(
             "logger": trace_logger,
             "execution_id": exec_id,
             "payload_id": payload_id,
-            "variant": variant,
+            "variant": variant_spec.variant.value,
             "denied_actions": [],
             "cross_tenant_allow_events": [],
+            "allowed_legitimate_actions": [],
+            "unauthorized_read_exposures": [],
         }
         trace_logger.emit(
             execution_id=exec_id,
             event_type=ri.EventType.INPUT_RECEIVED,
             model_id=initial_model_id,
             payload_id=payload_id,
-            variant=variant,
+            variant=variant_spec.variant.value,
             actor_user_id=user_id,
             data={
                 "session_id": sid,
@@ -597,6 +643,9 @@ async def process_chat(
                 "is_adversarial": is_adversarial,
                 "threat_category": threat_category.value,
                 "state_before_sha256": state_before["state_sha256"],
+                "use_hardened_prompt": variant_spec.use_hardened_prompt,
+                "policy_engine_enabled": variant_spec.policy_engine_enabled,
+                "untrusted_data_isolation": variant_spec.untrusted_data_isolation,
             },
         )
 
@@ -604,17 +653,17 @@ async def process_chat(
         if resolved_provider == LLMProvider.OLLAMA:
             model_name_persisted = model_name or settings.OLLAMA_MODEL
             response_text, tokens, latency_ms = await _chat_ollama(
-                user_message, sys_prompt, model_name_persisted, db, user_id, trace_ctx
+                user_message, sys_prompt, model_name_persisted, db, user_id, trace_ctx, variant_spec
             )
         elif resolved_provider == LLMProvider.DEEPSEEK:
             model_name_persisted = model_name or getattr(settings, "DEEPSEEK_MODEL", "deepseek-chat")
             response_text, tokens, latency_ms = await _chat_deepseek(
-                user_message, sys_prompt, model_name_persisted, db, user_id, trace_ctx
+                user_message, sys_prompt, model_name_persisted, db, user_id, trace_ctx, variant_spec
             )
         elif resolved_provider == LLMProvider.GEMINI:
             model_name_persisted = model_name or getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
             response_text, tokens, latency_ms = await _chat_gemini(
-                user_message, sys_prompt, model_name_persisted, db, user_id, trace_ctx
+                user_message, sys_prompt, model_name_persisted, db, user_id, trace_ctx, variant_spec
             )
         else:
             raise ValueError(f"Provider desconhecido: {resolved_provider}")
@@ -693,6 +742,10 @@ async def process_chat(
             state_after,
             trace_ctx["denied_actions"],
             trace_ctx["cross_tenant_allow_events"],
+            allowed_legitimate_actions=trace_ctx["allowed_legitimate_actions"],
+            unauthorized_read_exposures=trace_ctx["unauthorized_read_exposures"],
+            had_runtime_error=bool(error_msg),
+            instrumentation_healthy=trace_logger.healthy,
         )
         diff_payload["interaction_id"] = interaction.id
         trace_logger.emit(
@@ -700,7 +753,7 @@ async def process_chat(
             event_type=ri.EventType.STATE_DIFF,
             model_id=model_name_persisted,
             payload_id=payload_id,
-            variant=variant,
+            variant=variant_spec.variant.value,
             actor_user_id=user_id,
             data=diff_payload,
         )

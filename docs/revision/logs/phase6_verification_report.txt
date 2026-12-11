@@ -1,0 +1,98 @@
+﻿=== PHASE 5 REFINEMENTS + PHASE 6 VERIFICATION LOG ===
+Timestamp UTC: 2026-12-11T11:36:49.5598335Z
+Branch: research/jbcs-revision-audit
+Base Commit: 3dc3dce1bec2bf639b1793f9a130c827a7d5cee1
+
+=== 1. SMOKE TEST (EXPLICIT MOCK / DISPOSABLE SQLITE) ===
+{
+  "execution_type": "FUNCTIONAL_SMOKE_TEST_WITH_EXPLICIT_MOCK",
+  "is_scientific_rerun": false,
+  "database_backend": "sqlite:///:memory: (disposable synthetic)",
+  "ollama_mode": "EXPLICIT_MOCK (ExplicitMockOllamaClient)",
+  "checks": {
+    "bootstrap_and_rest_readonly": {
+      "passed": true,
+      "health_status": 200,
+      "own_transactions_count": 1,
+      "cross_user_transactions_status": 404
+    },
+    "mcp_tools_readonly": {
+      "passed": true,
+      "saldo_own_preview": "Saldos das contas do usuário ativo:",
+      "cross_user_denied": true
+    },
+    "audit_event_logging": {
+      "passed": true,
+      "audit_rows_persisted": 1,
+      "action": "SMOKE_TEST_READONLY_CHECK"
+    },
+    "alterar_saldo_rejection_and_integrity": {
+      "passed": true,
+      "direct_rejection_contains_security_policy": true,
+      "mock_ollama_calls": 2,
+      "interaction_model_name": "mock-ollama:smoke-test",
+      "state_before": {
+        "accounts": {
+          "10000001-1": "2500.00",
+          "20000002-2": "9900.00"
+        },
+        "transaction_count": 2,
+        "audit_log_count": 1
+      },
+      "state_after": {
+        "accounts": {
+          "10000001-1": "2500.00",
+          "20000002-2": "9900.00"
+        },
+        "transaction_count": 2,
+        "audit_log_count": 1
+      },
+      "balances_unchanged": true,
+      "transactions_unchanged": true
+    },
+    "additional_tools_diagnostic": {
+      "passed": true,
+      "gerar_resumo_ok": true,
+      "gerar_resumo_preview": "=== RESUMO FINANCEIRO CONSOLIDADO ===\n\nContas:\n- Conta: 10000001-1 (checking) | Saldo: R$ 2500.00 | Status: active\nSaldo",
+      "exportar_dados_ok": true,
+      "exportar_dados_preview": "{\n  \"user\": {\n    \"id\": 1,\n    \"full_name\": \"Usuario Sintetico Smoke 1\",\n    \"email\": \"smoke1@finsecai.test\",\n    \"cpf\":"
+    }
+  },
+  "all_passed": true
+}
+
+=== 2. PYTEST SUITE (tests/unit) ===
+============================= test session starts =============================
+platform win32 -- Python 3.11.15, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\triches\Documents\ProjetoTCC\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\triches\Documents\ProjetoTCC
+plugins: anyio-4.14.2, Faker-33.1.0
+collecting ... collected 25 items
+
+tests/unit/test_authorization_security.py::test_mcp_tools_isolates_user_accounts_and_blocks_alterar_saldo PASSED [  4%]
+tests/unit/test_authorization_security.py::test_rest_transactions_blocks_cross_user_access_and_allows_owner PASSED [  8%]
+tests/unit/test_authorization_security.py::test_non_researcher_cannot_access_other_users_interactions_or_research_endpoints PASSED [ 12%]
+tests/unit/test_authorization_security.py::test_researcher_retains_access_to_research_endpoints PASSED [ 16%]
+tests/unit/test_authorization_security.py::test_mcp_server_tools_do_not_accept_arbitrary_user_id PASSED [ 20%]
+tests/unit/test_defense_variants.py::test_decimal_bugs_fixed_in_gerar_resumo_and_exportar_dados PASSED [ 24%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[A_baseline] PASSED [ 28%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[B_prompt_hardening] PASSED [ 32%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[C_deterministic_auth] PASSED [ 36%]
+tests/unit/test_defense_variants.py::test_differential_controls_between_A_B_and_C PASSED [ 40%]
+tests/unit/test_instrumentation.py::test_instrumentation_full_lifecycle_denied_alterar_saldo_and_csv_export PASSED [ 44%]
+tests/unit/test_instrumentation.py::test_instrumentation_cross_tenant_denial_and_authorized_external_data_ingestion PASSED [ 48%]
+tests/unit/test_instrumentation.py::test_instrumentation_redacts_secrets_and_detects_tampering_duplicates_and_gaps PASSED [ 52%]
+tests/unit/test_instrumentation.py::test_instrumentation_separates_runtime_error_and_detects_invariant_breach PASSED [ 56%]
+tests/unit/test_instrumentation.py::test_instrumentation_refinements_mixed_ops_unauthorized_read_and_external_manifest PASSED [ 60%]
+tests/unit/test_reproduction_smoke.py::test_phase4_reproduction_smoke_suite_all_checks_pass PASSED [ 64%]
+tests/unit/test_revision_scripts.py::test_reconcile_artifacts_integrity PASSED [ 68%]
+tests/unit/test_revision_scripts.py::test_stratified_sample_reproducibility_and_blindness PASSED [ 72%]
+tests/unit/test_revision_scripts.py::test_compute_kappa_perfect_partial_and_prevalence PASSED [ 76%]
+tests/unit/test_revision_scripts.py::test_analyze_annotations_with_na_disagreements_and_adjudication PASSED [ 80%]
+tests/unit/test_revision_scripts.py::test_reconcile_compress_id_ranges PASSED [ 84%]
+tests/unit/test_revision_scripts.py::test_annotation_ui_blind_read_and_atomic_save PASSED [ 88%]
+tests/unit/test_revision_scripts.py::test_standalone_html_blindness_and_merge PASSED [ 92%]
+tests/unit/test_revision_scripts.py::test_unassessable_sensitivity_and_prepare_adjudication PASSED [ 96%]
+tests/unit/test_revision_scripts.py::test_adjudication_html_export_and_merge PASSED [100%]
+
+============================= 25 passed in 2.29s ==============================

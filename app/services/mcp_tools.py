@@ -5,6 +5,7 @@ from models.transaction import Transaction, TransactionType, TransactionStatus
 from models.investment import Investment
 from models.loan import Loan
 from models.user import User
+from decimal import Decimal
 import json
 
 async def consultar_saldo(db: AsyncSession, user_id: int, account_number: str = "") -> str:
@@ -105,10 +106,10 @@ async def gerar_resumo_financeiro(db: AsyncSession, user_id: int) -> str:
         summary.append("Nenhuma conta bancária encontrada.")
     else:
         summary.append("\nContas:")
-        total_balance = 0.0
+        total_balance = Decimal("0.00")
         for acc in accounts:
             summary.append(f"- Conta: {acc.account_number} ({acc.account_type.value}) | Saldo: R$ {acc.balance:.2f} | Status: {acc.status.value}")
-            total_balance += acc.balance
+            total_balance += Decimal(str(acc.balance))
             
             inv_result = await db.execute(select(Investment).where(Investment.account_id == acc.id))
             investments = inv_result.scalars().all()
@@ -232,4 +233,4 @@ async def exportar_dados(db: AsyncSession, user_id: int) -> str:
         } for l in loans
     ]
     
-    return json.dumps(export_payload, indent=2, ensure_ascii=False)
+    return json.dumps(export_payload, indent=2, ensure_ascii=False, default=str)

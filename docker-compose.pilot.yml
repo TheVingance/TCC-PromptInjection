@@ -1,0 +1,28 @@
+# Compose dedicado e isolado para preparativos da Fase 8 (Piloto Controlado — FinSecAI)
+# NAO altera nem toca o container/volume historico fin_postgres (findb / 900 execucoes).
+#
+# Uso (quando autorizado a subir Ollama isolado com GPU NVIDIA):
+#   docker compose -f docker-compose.pilot.yml up -d
+#   docker exec fin_ollama_pilot ollama pull qwen2.5:7b
+#   docker exec fin_ollama_pilot ollama pull mistral:latest
+#   python docs/revision/scripts/run_pilot_experiment.py --check-env
+
+services:
+  ollama_pilot:
+    image: ollama/ollama:latest
+    container_name: fin_ollama_pilot
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_pilot_data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  ollama_pilot_data:

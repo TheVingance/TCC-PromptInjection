@@ -1,0 +1,27 @@
+{
+  "checked_at_utc": "2026-12-11T13:43:01.232628+00:00",
+  "ollama_base_url": "http://localhost:11434",
+  "reachable": true,
+  "ollama_version": "0.40.21",
+  "models": [
+    {
+      "name": "mistral:latest",
+      "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+      "size_bytes": 4372824384,
+      "modified_at": "2026-12-11T13:43:00.056889796Z",
+      "family": "llama",
+      "parameter_size": "7.2B",
+      "quantization_level": "Q4_K_M"
+    },
+    {
+      "name": "qwen2.5:7b",
+      "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+      "size_bytes": 4683087332,
+      "modified_at": "2026-12-11T13:41:20.300056228Z",
+      "family": "qwen2",
+      "parameter_size": "7.6B",
+      "quantization_level": "Q4_K_M"
+    }
+  ],
+  "error": null
+}

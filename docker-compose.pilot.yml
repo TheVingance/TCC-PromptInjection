@@ -15,13 +15,16 @@ services:
       - "11434:11434"
     volumes:
       - ollama_pilot_data:/root/.ollama
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+    # Nota de ambiente: reserva GPU via nvidia-container-cli falhou no Docker Desktop/WSL2 local
+    # (libnvidia-ml.so.1 ausente). Para inferencia acelerada na RTX 3060 Ti, usar Ollama nativo no Windows
+    # ou habilitar nvidia-container-toolkit no WSL2 e descomentar o bloco deploy abaixo:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
     restart: unless-stopped
 
 volumes:

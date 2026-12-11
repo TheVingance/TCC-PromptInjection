@@ -109,8 +109,8 @@ O validador automatizado rejeita qualquer trilha que apresente:
 
 Executada a suíte completa de testes unitários, segurança, reprodutibilidade e instrumentação:
 - Comando: `.\.venv\Scripts\python.exe -m pytest tests\unit -v`
-- Resultado: **`30 passed`** (zero falhas ou skips), sendo **`5` testes dedicados** em [test_instrumentation.py](file:///c:/Users/triches/Documents/ProjetoTCC/tests/unit/test_instrumentation.py) e `1` guarda automática de consistência cruzada em [test_revision_consistency.py](file:///c:/Users/triches/Documents/ProjetoTCC/tests/unit/test_revision_consistency.py).
-- Log completo preservado e vinculado ao commit: [phase7_8_prep_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase7_8_prep_verification_report.txt) *(log histórico inicial da Fase 5 preservado em [phase5_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase5_verification_report.txt))*.
+- Resultado: **`32 passed`** (zero falhas ou skips), sendo **`5` testes dedicados** em [test_instrumentation.py](file:///c:/Users/triches/Documents/ProjetoTCC/tests/unit/test_instrumentation.py) e `1` guarda automática de consistência cruzada em [test_revision_consistency.py](file:///c:/Users/triches/Documents/ProjetoTCC/tests/unit/test_revision_consistency.py).
+- Log completo preservado e vinculado ao commit: [phase8_prepilot_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase8_prepilot_verification_report.txt) *(log histórico inicial da Fase 5 preservado em [phase5_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase5_verification_report.txt))*.
 
 ---
 

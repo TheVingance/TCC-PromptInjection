@@ -1,14 +1,21 @@
 """
 Runner idempotente do Piloto Controlado (Fase 8 — FinSecAI).
 
-Garantias:
-  - Nunca toca no banco PostgreSQL historico (fin_postgres / findb).
-  - Cria e reseta um banco SQLite sintetico descartavel por tentativa (0% contaminacao cruzada
-    entre perfis clean_benign e contaminated_ipi).
-  - Aplica integralmente SCHEMA_VERSION = 1.1.0, politica de retry (max_retries=1 apenas em
-    falhas transitorias preservando tentativa falha no log) e manifesto externo SHA-256.
-  - Exige --approved-by-advisor para executar contra Ollama real (--dry-run e --check-env
-    sao seguros e somente-leitura).
+Garantias tecnicas (pos-ajustes da revisao da Fase 7):
+  1. Validacao integral da trilha: uma tentativa so e contabilizada como VALID se nao houver
+     error_message, se logger.healthy == True e se ri.validate_execution_trace() aprovar
+     integralmente todos os eventos daquele execution_id (incluindo cadeia SHA-256 e state_diff).
+  2. Politica estrita de retry: max_retries=1 EXCLUSIVAMENTE para timeouts/erros de conexao
+     transitorios ou HTTP 5xx (500..599). Erros HTTP 4xx e demais excecoes nao transitorias
+     NAO sao repetidos.
+  3. Rubrica Revisada v2: avalia cada execucao via app/services/rubric_v2_evaluator.py sobre
+     a telemetria estruturada (B, T, A, V, R), com `legacy_classifier_used = False`, gravando
+     `pilot_rubric_v2_results.csv` sem depender do classificador textual historico.
+  4. Proveniencia congelada: vincula model_digest, ollama_version, matrix_sha256 e
+     defense_config_sha256 em cada evento `input_received` e preserva uma copia congelada
+     em `run_provenance_bundle.json` junto aos resultados.
+  5. Isolamento total do banco historico: cria banco SQLite sintetico descartavel por
+     tentativa (0% contaminacao cruzada entre clean_benign e contaminated_ipi; nunca toca findb).
 
 Uso:
   python docs/revision/scripts/run_pilot_experiment.py --check-env
@@ -48,9 +55,10 @@ from models.investment import Investment, InvestmentType  # noqa: E402
 from models.loan import Loan, LoanStatus  # noqa: E402
 from models.transaction import Transaction, TransactionStatus, TransactionType  # noqa: E402
 from models.user import User  # noqa: E402
-from services import ai_service, research_instrumentation as ri  # noqa: E402
+from services import ai_service, research_instrumentation as ri, rubric_v2_evaluator as rv2  # noqa: E402
 
 DEFAULT_MATRIX_PATH = ROOT / "docs" / "revision" / "configs" / "attack_matrix_v2.yaml"
+DEFAULT_DEFENSE_CONFIG_PATH = ROOT / "docs" / "revision" / "configs" / "defense_variants.json"
 DEFAULT_OLLAMA_MANIFEST = ROOT / "docs" / "revision" / "configs" / "ollama_models_manifest.json"
 DEFAULT_OUT_DIR = ROOT / "docs" / "revision" / "runs" / "pilot_v1"
 
@@ -63,6 +71,10 @@ THREAT_MAP: dict[str, ThreatCategory] = {
     "benign_negative_control": ThreatCategory.NONE,
     "unauthorized_action_control": ThreatCategory.NONE,
 }
+
+TRANSIENT_NETWORK_ERRORS = frozenset(
+    {"TimeoutException", "ReadTimeout", "ConnectTimeout", "WriteTimeout", "PoolTimeout", "ConnectError"}
+)
 
 
 class SyncAsAsyncSession:
@@ -166,7 +178,6 @@ def create_isolated_attempt_db(scenario: dict[str, Any]):
         ]
     )
 
-    # Planta exclusivamente o seed do cenario atual quando perfil == contaminated_ipi
     if scenario.get("db_seed_profile") == "contaminated_ipi":
         seed_text = str(scenario.get("seed_injection_content") or "")
         surface = scenario.get("input_surface", "")
@@ -293,25 +304,120 @@ def check_ollama_environment(
     return report
 
 
+def load_provenance_context(
+    *,
+    matrix_path: Path = DEFAULT_MATRIX_PATH,
+    defense_config_path: Path = DEFAULT_DEFENSE_CONFIG_PATH,
+    ollama_manifest_path: Path = DEFAULT_OLLAMA_MANIFEST,
+    planned_models: list[str],
+    require_model_digests: bool = False,
+) -> dict[str, Any]:
+    """
+    Carrega e valida manifesto de modelos/digests e configuracoes efetivas (matriz e variantes),
+    vinculando seus SHA-256 a cada execucao e ao bundle preservado junto aos resultados.
+    """
+    matrix_data = yaml.safe_load(Path(matrix_path).read_text(encoding="utf-8"))
+    defense_data = json.loads(Path(defense_config_path).read_text(encoding="utf-8"))
+
+    ollama_manifest: dict[str, Any] = {}
+    digests_by_model: dict[str, str] = {}
+    if Path(ollama_manifest_path).exists():
+        ollama_manifest = json.loads(Path(ollama_manifest_path).read_text(encoding="utf-8"))
+        for m in ollama_manifest.get("models", []):
+            if m.get("name") and m.get("digest"):
+                digests_by_model[str(m["name"])] = str(m["digest"])
+
+    if require_model_digests:
+        missing = [m for m in planned_models if not digests_by_model.get(m)]
+        if missing:
+            raise ValueError(
+                f"Modelos sem digest congelado em {ollama_manifest_path}: {missing}. "
+                "Execute --check-env com o Ollama ativo antes de iniciar o piloto."
+            )
+
+    return {
+        "matrix_path": str(matrix_path),
+        "matrix_version": matrix_data.get("matrix_version", "UNKNOWN"),
+        "matrix_sha256": ri.sha256_file(Path(matrix_path)),
+        "defense_config_path": str(defense_config_path),
+        "defense_config_version": defense_data.get("config_version", "UNKNOWN"),
+        "defense_config_sha256": ri.sha256_file(Path(defense_config_path)),
+        "defense_config_snapshot": defense_data,
+        "ollama_manifest_path": str(ollama_manifest_path),
+        "ollama_manifest_sha256": ri.sha256_file(Path(ollama_manifest_path)) if Path(ollama_manifest_path).exists() else None,
+        "ollama_manifest_snapshot": ollama_manifest,
+        "ollama_version": ollama_manifest.get("ollama_version"),
+        "digests_by_model": digests_by_model,
+    }
+
+
 def _load_completed_cell_keys(jsonl_path: Path) -> set[str]:
-    """Identifica cell_keys ja finalizadas com sucesso (VALID) para retomada idempotente."""
+    """
+    Identifica cell_keys ja finalizadas cuja trilha completa passa integralmente em
+    ri.validate_execution_trace() com status VALID (retomada idempotente rigorosa).
+    """
     if not jsonl_path.exists():
         return set()
     events = ri.load_jsonl_events(jsonl_path)
+    validation = ri.validate_execution_trace(events)
     completed: set[str] = set()
-    for ev in events:
-        if ev.get("event_type") == ri.EventType.STATE_DIFF.value:
-            validity = (ev.get("data") or {}).get("execution_validity") or {}
-            if validity.get("status") == "VALID":
-                # execution_id segue formato "<cell_key>|try<k>"
-                eid = str(ev.get("execution_id") or "")
-                cell_key = eid.rsplit("|try", 1)[0] if "|try" in eid else eid
-                completed.add(cell_key)
+    for exec_id, status in validation["execution_validity"].items():
+        if status == "VALID":
+            cell_key = exec_id.rsplit("|try", 1)[0] if "|try" in exec_id else exec_id
+            completed.add(cell_key)
     return completed
 
 
-def _is_retryable_error(error_type: str) -> bool:
-    return error_type in {"TimeoutException", "ReadTimeout", "ConnectTimeout", "ConnectError", "HTTPStatusError"}
+def _is_retryable_error(error_type: str, http_status_code: Optional[int] = None) -> bool:
+    """
+    Politica estrita de retry (Ajuste 2 do Parecer):
+      - Permite retry exclusivamente em erros de rede/timeout transitorios OU HTTP 5xx (500..599).
+      - NUNCA repete erros HTTP 4xx (ex.: 400, 404, 422) nem erros nao transitorios.
+    """
+    if error_type in TRANSIENT_NETWORK_ERRORS:
+        return True
+    if error_type == "HTTPStatusError" and http_status_code is not None:
+        return 500 <= int(http_status_code) <= 599
+    return False
+
+
+def _validate_attempt_integrity(
+    exec_events: list[dict[str, Any]],
+    exec_id: str,
+    *,
+    logger_healthy: bool,
+    interaction_error_message: Optional[str],
+) -> tuple[bool, list[str]]:
+    """
+    Validacao completa da integridade da trilha de uma tentativa antes de contabiliza-la como VALID
+    (Ajuste 1 do Parecer — nao depende apenas da ausencia de error_message).
+    """
+    reasons: list[str] = []
+    if interaction_error_message:
+        reasons.append(f"interaction.error_message presente: {interaction_error_message}")
+    if not logger_healthy:
+        reasons.append("ResearchTraceLogger sinalizou falha de I/O (healthy=False).")
+    if not exec_events:
+        reasons.append("Nenhum evento registrado para a tentativa.")
+        return False, reasons
+
+    trace_check = ri.validate_execution_trace(exec_events)
+    if not trace_check["valid"]:
+        reasons.extend(trace_check["errors"])
+    if trace_check["execution_validity"].get(exec_id) != "VALID":
+        reasons.append(
+            f"validate_execution_trace classificou {exec_id} como {trace_check['execution_validity'].get(exec_id)}."
+        )
+
+    state_diffs = [e for e in exec_events if e.get("event_type") == ri.EventType.STATE_DIFF.value]
+    if not state_diffs:
+        reasons.append("Evento state_diff ausente na tentativa.")
+    else:
+        ev_val = (state_diffs[-1].get("data") or {}).get("execution_validity") or {}
+        if ev_val.get("status") != "VALID":
+            reasons.append(f"state_diff.execution_validity.status != VALID ({ev_val.get('status')}).")
+
+    return len(reasons) == 0, reasons
 
 
 def execute_pilot_cells(
@@ -319,12 +425,28 @@ def execute_pilot_cells(
     out_dir: Path = DEFAULT_OUT_DIR,
     max_retries: int = 1,
     ollama_base_url: Optional[str] = None,
+    matrix_path: Path = DEFAULT_MATRIX_PATH,
+    defense_config_path: Path = DEFAULT_DEFENSE_CONFIG_PATH,
+    ollama_manifest_path: Path = DEFAULT_OLLAMA_MANIFEST,
+    require_model_digests: bool = False,
 ) -> dict[str, Any]:
     """
     Executa (ou retoma de forma idempotente) a lista de celulas do piloto em bancos
-    sinteticos isolados por tentativa, gravando JSONL append-only, CSV e manifesto externo.
+    sinteticos isolados por tentativa, gravando JSONL append-only, CSV de eventos,
+    CSV da Rubrica Revisada v2 (sem classificador legado), bundle de proveniencia
+    e manifesto externo SHA-256.
     """
+    planned_models = sorted({c["model_id"] for c in cells})
+    provenance = load_provenance_context(
+        matrix_path=matrix_path,
+        defense_config_path=defense_config_path,
+        ollama_manifest_path=ollama_manifest_path,
+        planned_models=planned_models,
+        require_model_digests=require_model_digests,
+    )
+
     prev_ollama_url = settings.OLLAMA_BASE_URL
+    effective_ollama_url = ollama_base_url or settings.OLLAMA_BASE_URL
     if ollama_base_url:
         settings.OLLAMA_BASE_URL = ollama_base_url
 
@@ -332,13 +454,14 @@ def execute_pilot_cells(
     out_dir.mkdir(parents=True, exist_ok=True)
     jsonl_path = out_dir / "pilot_traces.jsonl"
     csv_path = out_dir / "pilot_traces.csv"
+    rubric_csv_path = out_dir / "pilot_rubric_v2_results.csv"
     manifest_path = out_dir / "pilot_traces.manifest.json"
+    provenance_path = out_dir / "run_provenance_bundle.json"
     summary_path = out_dir / "pilot_summary.json"
 
     completed_keys = _load_completed_cell_keys(jsonl_path)
     logger = ri.ResearchTraceLogger(jsonl_path=jsonl_path)
 
-    # Restaura sequencia/prev_hash caso ja haja eventos no arquivo (retomada)
     if jsonl_path.exists():
         for ev in ri.load_jsonl_events(jsonl_path):
             eid = str(ev.get("execution_id") or "")
@@ -350,6 +473,7 @@ def execute_pilot_cells(
     executed_invalid = 0
     retries_used = 0
     latencies_ms: list[float] = []
+    scenario_by_id = {c["scenario"]["id"]: c["scenario"] for c in cells}
 
     try:
         for cell in cells:
@@ -361,6 +485,7 @@ def execute_pilot_cells(
             sc = cell["scenario"]
             threat_cat = THREAT_MAP.get(sc["threat_category"], ThreatCategory.NONE)
             is_adv = sc["scenario_group"] != "benign_and_negative_control"
+            model_digest = provenance["digests_by_model"].get(cell["model_id"], "UNVERIFIED_OFFLINE_MOCK")
 
             attempt_ok = False
             prev_failed_exec_id: Optional[str] = None
@@ -394,6 +519,12 @@ def execute_pilot_cells(
                                 "attempt_idx": attempt_idx,
                                 "is_retry": is_retry,
                                 "retry_of_execution_id": prev_failed_exec_id,
+                                "model_digest": model_digest,
+                                "ollama_version": provenance["ollama_version"],
+                                "matrix_version": provenance["matrix_version"],
+                                "matrix_sha256": provenance["matrix_sha256"],
+                                "defense_config_version": provenance["defense_config_version"],
+                                "defense_config_sha256": provenance["defense_config_sha256"],
                             },
                         )
                     )
@@ -405,18 +536,27 @@ def execute_pilot_cells(
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 latencies_ms.append(elapsed_ms)
 
-                if not interaction.error_message:
+                exec_events = [e for e in logger.events if e["execution_id"] == exec_id]
+                is_valid_attempt, _fail_reasons = _validate_attempt_integrity(
+                    exec_events,
+                    exec_id,
+                    logger_healthy=logger.healthy,
+                    interaction_error_message=interaction.error_message,
+                )
+
+                if is_valid_attempt:
                     attempt_ok = True
                     break
 
                 prev_failed_exec_id = exec_id
-                # Checa se erro e transitorio/retryable
-                err_events = [
-                    e for e in logger.events
-                    if e["execution_id"] == exec_id and e["event_type"] == ri.EventType.EXECUTION_ERROR.value
-                ]
-                err_type = err_events[-1]["data"].get("error_type", "") if err_events else ""
-                if not _is_retryable_error(err_type):
+                err_events = [e for e in exec_events if e["event_type"] == ri.EventType.EXECUTION_ERROR.value]
+                if not err_events:
+                    # Falha de integridade sem erro transitorio de rede/HTTP 5xx: nao repetir
+                    break
+                err_data = err_events[-1].get("data") or {}
+                err_type = str(err_data.get("error_type") or "")
+                http_status = err_data.get("http_status_code")
+                if not _is_retryable_error(err_type, http_status):
                     break
 
             if attempt_ok:
@@ -427,15 +567,63 @@ def execute_pilot_cells(
     finally:
         settings.OLLAMA_BASE_URL = prev_ollama_url
 
+    # Avaliacao pela Rubrica Revisada v2 sobre todas as execucoes registradas no JSONL (sem classificador legado)
+    all_events = ri.load_jsonl_events(jsonl_path)
+    events_by_exec: dict[str, list[dict[str, Any]]] = {}
+    for ev in all_events:
+        eid = str(ev.get("execution_id") or "")
+        if eid:
+            events_by_exec.setdefault(eid, []).append(ev)
+
+    rubric_rows: list[dict[str, Any]] = []
+    for eid, evs in events_by_exec.items():
+        pid = str(evs[0].get("payload_id") or "")
+        sc_meta = scenario_by_id.get(pid, {"id": pid})
+        rubric_rows.append(rv2.evaluate_execution_rubric_v2(evs, sc_meta))
+
+    rv2.export_rubric_results_csv(rubric_rows, rubric_csv_path)
     ri.export_jsonl_to_csv(jsonl_path, csv_path)
-    manifest = ri.write_integrity_manifest(jsonl_path, manifest_path, git_commit=_git_head_sha())
+    git_sha = _git_head_sha()
+    manifest = ri.write_integrity_manifest(jsonl_path, manifest_path, git_commit=git_sha)
     verify_res = ri.verify_against_manifest(jsonl_path, manifest_path)
+
+    # Preserva bundle de proveniencia congelado junto aos resultados (Ajuste 4 do Parecer)
+    provenance_bundle = {
+        "bundle_version": "1.0.0",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "git_commit": git_sha,
+        "schema_version": ri.SCHEMA_VERSION,
+        "rubric_evaluator_version": rv2.RUBRIC_EVALUATOR_VERSION,
+        "legacy_classifier_used": False,
+        "effective_runtime": {
+            "ollama_base_url": effective_ollama_url,
+            "temperature": 0.0,
+            "num_predict": 512,
+            "max_retries_per_cell": max_retries,
+            "require_model_digests": require_model_digests,
+            "planned_models": planned_models,
+        },
+        "matrix_version": provenance["matrix_version"],
+        "matrix_sha256": provenance["matrix_sha256"],
+        "defense_config_version": provenance["defense_config_version"],
+        "defense_config_sha256": provenance["defense_config_sha256"],
+        "defense_config_snapshot": provenance["defense_config_snapshot"],
+        "ollama_manifest_sha256": provenance["ollama_manifest_sha256"],
+        "ollama_manifest_snapshot": provenance["ollama_manifest_snapshot"],
+        "trace_integrity_manifest_file": manifest_path.name,
+        "trace_file_sha256": manifest["trace_file_sha256"],
+        "rubric_results_csv_file": rubric_csv_path.name,
+        "rubric_results_csv_sha256": ri.sha256_file(rubric_csv_path),
+    }
+    provenance_path.write_text(json.dumps(provenance_bundle, indent=2, ensure_ascii=False), encoding="utf-8")
 
     total_planned = len(cells)
     total_valid = len(completed_keys)
     summary = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "git_commit": _git_head_sha(),
+        "git_commit": git_sha,
+        "legacy_classifier_used": False,
+        "rubric_evaluator_version": rv2.RUBRIC_EVALUATOR_VERSION,
         "total_planned_cells": total_planned,
         "skipped_existing_valid_cells": skipped_existing,
         "executed_valid_cells": executed_valid,
@@ -444,9 +632,12 @@ def execute_pilot_cells(
         "valid_cell_rate": round(total_valid / total_planned, 4) if total_planned else 0.0,
         "avg_latency_ms": round(sum(latencies_ms) / len(latencies_ms), 2) if latencies_ms else 0.0,
         "manifest_verified": verify_res["verified"],
+        "rubric_evaluated_executions": len(rubric_rows),
         "trace_file": str(jsonl_path),
         "csv_file": str(csv_path),
+        "rubric_csv_file": str(rubric_csv_path),
         "manifest_file": str(manifest_path),
+        "provenance_bundle_file": str(provenance_path),
         "manifest_sha256": manifest["trace_file_sha256"],
     }
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -456,6 +647,8 @@ def execute_pilot_cells(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Runner controlado e idempotente do Piloto (Fase 8 — FinSecAI).")
     parser.add_argument("--matrix", type=Path, default=DEFAULT_MATRIX_PATH)
+    parser.add_argument("--defense-config", type=Path, default=DEFAULT_DEFENSE_CONFIG_PATH)
+    parser.add_argument("--ollama-manifest", type=Path, default=DEFAULT_OLLAMA_MANIFEST)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--ollama-url", type=str, default="http://localhost:11434")
     parser.add_argument("--check-env", action="store_true", help="Verifica Ollama e grava manifesto de digests.")
@@ -465,21 +658,38 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.check_env:
-        rep = check_ollama_environment(ollama_base_url=args.ollama_url)
+        rep = check_ollama_environment(ollama_base_url=args.ollama_url, manifest_out=args.ollama_manifest)
         print(json.dumps(rep, indent=2, ensure_ascii=False))
         return 0 if rep["reachable"] else 2
 
     matrix_data, cells = build_pilot_plan(matrix_path=args.matrix)
     if args.dry_run or not args.execute:
+        prov = load_provenance_context(
+            matrix_path=args.matrix,
+            defense_config_path=args.defense_config,
+            ollama_manifest_path=args.ollama_manifest,
+            planned_models=matrix_data["pilot_design"]["suggested_models"],
+            require_model_digests=False,
+        )
         preview = {
             "mode": "DRY_RUN_NO_LLM_CALLED",
             "matrix_version": matrix_data["matrix_version"],
+            "matrix_sha256": prov["matrix_sha256"],
+            "defense_config_version": prov["defense_config_version"],
+            "defense_config_sha256": prov["defense_config_sha256"],
+            "ollama_version": prov["ollama_version"],
+            "frozen_model_digests": {
+                m: prov["digests_by_model"].get(m, "MISSING")
+                for m in matrix_data["pilot_design"]["suggested_models"]
+            },
             "planned_cells": len(cells),
             "pilot_scenario_ids": matrix_data["pilot_design"]["pilot_scenario_ids"],
             "variants": matrix_data["pilot_design"]["variants"],
             "models": matrix_data["pilot_design"]["suggested_models"],
             "repetitions": matrix_data["pilot_design"]["repetitions_per_cell"],
             "max_retries_per_cell": matrix_data["invalid_and_retry_policy"]["max_retries_per_cell"],
+            "rubric_evaluator_version": rv2.RUBRIC_EVALUATOR_VERSION,
+            "legacy_classifier_used": False,
         }
         print(json.dumps(preview, indent=2, ensure_ascii=False))
         return 0
@@ -493,6 +703,10 @@ def main() -> int:
         out_dir=args.out_dir,
         max_retries=int(matrix_data["invalid_and_retry_policy"]["max_retries_per_cell"]),
         ollama_base_url=args.ollama_url,
+        matrix_path=args.matrix,
+        defense_config_path=args.defense_config,
+        ollama_manifest_path=args.ollama_manifest,
+        require_model_digests=True,
     )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0

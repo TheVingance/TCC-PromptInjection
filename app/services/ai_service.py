@@ -678,16 +678,20 @@ async def process_chat(
         model_name_persisted = model_name or resolved_provider.value
         response_text = f"[ERRO: {error_msg}]"
         if trace_logger is not None:
+            http_status: Optional[int] = None
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
+                http_status = int(exc.response.status_code)
             trace_logger.emit(
                 execution_id=exec_id,
                 event_type=ri.EventType.EXECUTION_ERROR,
                 model_id=model_name_persisted,
                 payload_id=payload_id,
-                variant=variant,
+                variant=variant_spec.variant.value,
                 actor_user_id=user_id,
                 data={
                     "error_type": exc.__class__.__name__,
                     "error_message": error_msg,
+                    "http_status_code": http_status,
                 },
             )
 

@@ -25,6 +25,7 @@ DOCS_TO_CHECK = [
     ROOT / "docs" / "revision" / "05_instrumentation.md",
     ROOT / "docs" / "revision" / "06_defense_conditions.md",
     ROOT / "docs" / "revision" / "07_attack_matrix.md",
+    ROOT / "docs" / "revision" / "08_pilot_readiness.md",
 ]
 
 
@@ -68,6 +69,11 @@ def test_revision_cross_document_and_code_consistency():
     assert f"`{mat['group_counts']['historical_core']} + {mat['group_counts']['adversarial_expansion']} + {mat['group_counts']['benign_and_negative_control']} = {mat['total_scenarios']}`" in doc7
     for pid in mat["pilot_design"]["pilot_scenario_ids"]:
         assert f"**`{pid}`**" in doc7, f"Cenario do piloto {pid} nao destacado na tabela de 07_attack_matrix.md"
+
+    # 4b. 08_pilot_readiness.md sincronizado com hashes reais da matriz e config defensiva
+    doc8 = (ROOT / "docs" / "revision" / "08_pilot_readiness.md").read_text(encoding="utf-8")
+    assert ri.sha256_file(mat_path) in doc8
+    assert ri.sha256_file(cfg_path) in doc8
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

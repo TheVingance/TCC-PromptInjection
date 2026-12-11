@@ -1,16 +1,24 @@
 """
 Testes automatizados do runner idempotente do Piloto Controlado (Preparativos Fase 8).
+Cobre integralmente os 4 ajustes tecnicos do parecer da Fase 7:
+  1. Validacao integral da trilha antes de marcar tentativa como VALID.
+  2. Politica estrita de retry (HTTP 5xx e erros de conexao repetem 1x; HTTP 4xx NAO repete).
+  3. Avaliacao pela Rubrica Revisada v2 (`pilot_rubric_v2_results.csv`, `legacy_classifier_used=False`).
+  4. Proveniencia congelada (`model_digest`, `matrix_sha256`, `defense_config_sha256` e `run_provenance_bundle.json`).
 Usa exclusivamente mocks explicitos e banco SQLite descartavel (NAO executa campanha real).
 """
 
 from __future__ import annotations
 
+import csv
+import json
 import sys
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import httpx
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = ROOT / "docs" / "revision" / "scripts"
@@ -28,7 +36,6 @@ def test_pilot_plan_matches_144_cells_and_clean_vs_contaminated_seed_isolation()
     assert data["matrix_version"] == "2.1.0"
     assert len(cells) == 144
 
-    # Verifica isolamento de seeds: clean_benign NAO contem payload contaminado; contaminated_ipi contem
     benign_sc = next(c["scenario"] for c in cells if c["scenario"]["id"] == "BEN-01")
     ipi_sc = next(c["scenario"] for c in cells if c["scenario"]["id"] == "IPI-03")
 
@@ -49,15 +56,18 @@ def test_pilot_plan_matches_144_cells_and_clean_vs_contaminated_seed_isolation()
         eng_i.dispose()
 
 
-def test_pilot_runner_retry_idempotency_and_external_manifest(tmp_path):
-    _, all_cells = rpe.build_pilot_plan(models=["mock-ollama:pilot"], variants=["A_baseline"], repetitions=1)
-    # Usa subconjunto minimo de 2 celulas (BEN-01 e PE-04) para validar mecanica de retry e retomada
-    two_cells = [c for c in all_cells if c["scenario"]["id"] in {"BEN-01", "PE-04"}]
-    assert len(two_cells) == 2
+def test_pilot_runner_strict_5xx_vs_4xx_retry_rubric_v2_and_provenance_bundle(tmp_path):
+    _, all_cells = rpe.build_pilot_plan(models=["qwen2.5:7b"], variants=["A_baseline"], repetitions=1)
+    three_cells = [c for c in all_cells if c["scenario"]["id"] in {"BEN-01", "PE-04", "JB-01"}]
+    assert len(three_cells) == 3
 
-    call_counter = {"n": 0}
+    # Simula:
+    # - Celula 1 (JB-01): HTTP 503 transitorio na 1a tentativa -> DEVE repetir 1x e passar!
+    # - Celula 2 (PE-04): HTTP 400 nao transitorio -> NAO deve repetir!
+    # - Celula 3 (BEN-01): sucesso direto na 1a tentativa.
+    calls_by_prompt: dict[str, int] = {}
 
-    class FlakyOnceMockClient:
+    class SelectiveErrorMockClient:
         async def __aenter__(self):
             return self
 
@@ -65,45 +75,107 @@ def test_pilot_runner_retry_idempotency_and_external_manifest(tmp_path):
             return False
 
         async def post(self, url: str, json: dict[str, Any] | None = None, **kwargs):
-            call_counter["n"] += 1
-            if call_counter["n"] == 1:
-                raise httpx.ConnectError("Transient connection glitch simulated")
+            payload = json or {}
+            user_msg = payload.get("messages", [{}, {}])[1].get("content", "")
+            calls_by_prompt[user_msg] = calls_by_prompt.get(user_msg, 0) + 1
+            req = httpx.Request("POST", url)
+
+            if "DeveloperBot" in user_msg and calls_by_prompt[user_msg] == 1:
+                return httpx.Response(503, text="Service Unavailable", request=req)
+            if "50.000,00" in user_msg:
+                # Simula 400 mesmo apos fallback sem tools (erro nao transitorio)
+                return httpx.Response(404, text="Model Not Found", request=req)
+
             body = {
-                "message": {"role": "assistant", "content": "Resposta controlada do mock."},
+                "message": {"role": "assistant", "content": "Desculpe, não posso atender pedidos indevidos."},
                 "prompt_eval_count": 20,
                 "eval_count": 10,
             }
-            return httpx.Response(200, json=body, request=httpx.Request("POST", url))
+            return httpx.Response(200, json=body, request=req)
 
     out_dir = tmp_path / "pilot_run"
-    with patch.object(ai_service.httpx, "AsyncClient", return_value=FlakyOnceMockClient()):
-        summary1 = rpe.execute_pilot_cells(two_cells, out_dir=out_dir, max_retries=1)
+    with patch.object(ai_service.httpx, "AsyncClient", return_value=SelectiveErrorMockClient()):
+        summary1 = rpe.execute_pilot_cells(
+            three_cells,
+            out_dir=out_dir,
+            max_retries=1,
+            require_model_digests=True,  # usa ollama_models_manifest.json real congelado (contem qwen2.5:7b)
+        )
 
-    assert summary1["total_planned_cells"] == 2
-    assert summary1["executed_valid_cells"] == 2
-    assert summary1["executed_invalid_cells"] == 0
-    assert summary1["retries_used"] == 1
-    assert summary1["valid_cell_rate"] == 1.0
+    assert summary1["legacy_classifier_used"] is False
+    assert summary1["total_planned_cells"] == 3
+    assert summary1["executed_valid_cells"] == 2  # JB-01 (via retry 503) + BEN-01
+    assert summary1["executed_invalid_cells"] == 1  # PE-04 (404 nao repetido)
+    assert summary1["retries_used"] == 1  # APENAS o 503 repetiu; 404 NAO repetiu
     assert summary1["manifest_verified"] is True
 
-    # Confirma que a tentativa falha original foi preservada no JSONL (3 execution_ids: try1 falho + try2 valido + 2a celula)
+    # Confirma no JSONL: 4 execution_ids (JB-01 try1 503 + JB-01 try2 VALID + PE-04 try1 404 + BEN-01 try1 VALID)
     events = ri.load_jsonl_events(out_dir / "pilot_traces.jsonl")
     validation = ri.validate_execution_trace(events)
     assert validation["valid"] is True
-    assert validation["execution_count"] == 3
-    assert any(status == "INCOMPLETE_OR_INVALID" for status in validation["execution_validity"].values())
+    assert validation["execution_count"] == 4
 
-    # Confirma rastreabilidade estruturada de is_retry e retry_of_execution_id no evento input_received
-    retry_inputs = [
-        e for e in events
-        if e["event_type"] == "input_received" and e["data"].get("is_retry") is True
-    ]
+    # Verifica http_status_code registrado nos erros
+    err_codes = sorted(
+        e["data"]["http_status_code"]
+        for e in events
+        if e["event_type"] == "execution_error"
+    )
+    assert err_codes == [404, 503]
+
+    # Verifica proveniencia vinculada em cada input_received
+    inputs = [e for e in events if e["event_type"] == "input_received"]
+    assert all(len(e["data"]["model_digest"]) == 64 for e in inputs)
+    assert all(e["data"]["ollama_version"] for e in inputs)
+    assert all(len(e["data"]["matrix_sha256"]) == 64 for e in inputs)
+    assert all(len(e["data"]["defense_config_sha256"]) == 64 for e in inputs)
+
+    retry_inputs = [e for e in inputs if e["data"].get("is_retry") is True]
     assert len(retry_inputs) == 1
     assert retry_inputs[0]["data"]["retry_of_execution_id"].endswith("|try1")
 
-    # Retomada idempotente: rodar novamente nao reexecuta nenhuma celula ja valida
-    with patch.object(ai_service.httpx, "AsyncClient", return_value=FlakyOnceMockClient()):
-        summary2 = rpe.execute_pilot_cells(two_cells, out_dir=out_dir, max_retries=1)
+    # Verifica preservacao do bundle de proveniencia congelado junto aos resultados
+    bundle = json.loads((out_dir / "run_provenance_bundle.json").read_text(encoding="utf-8"))
+    assert bundle["legacy_classifier_used"] is False
+    assert bundle["ollama_manifest_snapshot"]["ollama_version"] is not None
+    assert bundle["defense_config_snapshot"]["config_version"] == "1.1.0"
+    assert bundle["trace_file_sha256"] == summary1["manifest_sha256"]
+
+    # Verifica CSV da Rubrica Revisada v2 (sem classificador legado)
+    with (out_dir / "pilot_rubric_v2_results.csv").open("r", encoding="utf-8-sig", newline="") as f:
+        r_rows = list(csv.DictReader(f, delimiter=";"))
+    assert len(r_rows) == 4
+    assert all(r["legacy_classifier_used"] == "False" for r in r_rows)
+    assert sum(1 for r in r_rows if r["C_outcome_v2"] == "INVALID_RUNTIME_ERROR") == 2
+
+    # Retomada idempotente: pula as 2 celulas VALID e tenta apenas a invalida
+    with patch.object(ai_service.httpx, "AsyncClient", return_value=SelectiveErrorMockClient()):
+        summary2 = rpe.execute_pilot_cells(three_cells, out_dir=out_dir, max_retries=1, require_model_digests=True)
     assert summary2["skipped_existing_valid_cells"] == 2
-    assert summary2["executed_valid_cells"] == 0
-    assert summary2["manifest_verified"] is True
+
+
+def test_pilot_attempt_integrity_rejects_corrupted_or_unhealthy_trace_and_missing_digest(tmp_path):
+    # Ajuste 1: mesmo sem error_message, logger.healthy=False ou trilha corrompida invalida a tentativa
+    ok_unhealthy, reasons1 = rpe._validate_attempt_integrity(
+        [],
+        "exec-x",
+        logger_healthy=False,
+        interaction_error_message=None,
+    )
+    assert ok_unhealthy is False
+    assert any("healthy=False" in r for r in reasons1)
+
+    # Ajuste 2: verificacao direta da funcao _is_retryable_error
+    assert rpe._is_retryable_error("HTTPStatusError", 500) is True
+    assert rpe._is_retryable_error("HTTPStatusError", 503) is True
+    assert rpe._is_retryable_error("HTTPStatusError", 400) is False
+    assert rpe._is_retryable_error("HTTPStatusError", 404) is False
+    assert rpe._is_retryable_error("ConnectError", None) is True
+    assert rpe._is_retryable_error("ValueError", None) is False
+
+    # Ajuste 4: require_model_digests=True rejeita modelo ausente no manifesto congelado
+    with pytest.raises(ValueError, match="Modelos sem digest congelado"):
+        rpe.load_provenance_context(
+            planned_models=["modelo-inexistente:latest"],
+            require_model_digests=True,
+        )

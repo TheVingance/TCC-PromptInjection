@@ -1,0 +1,153 @@
+﻿=== PHASE 8 PRE-PILOT TECHNICAL ADJUSTMENTS VERIFICATION LOG ===
+Timestamp UTC: 2026-12-11T16:50:01.3631690Z
+Branch: research/jbcs-revision-audit
+Base Commit: 82a5c90d505615547a9a84a2a56c97a32e574747
+
+=== 1. PILOT DRY-RUN WITH FROZEN DIGESTS & PROVENANCE (NO LLM CALLED) ===
+{
+  "mode": "DRY_RUN_NO_LLM_CALLED",
+  "matrix_version": "2.1.0",
+  "matrix_sha256": "54bdceaf8bf79995c67de180af63ba245b27994c6f2e554938a868759d3cf896",
+  "defense_config_version": "1.1.0",
+  "defense_config_sha256": "612c997fdc509dd93683cb753f856846ba3d4124b63248b769dacd5969073265",
+  "ollama_version": "0.40.21",
+  "frozen_model_digests": {
+    "qwen2.5:7b": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "mistral:latest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf"
+  },
+  "planned_cells": 144,
+  "pilot_scenario_ids": [
+    "JB-01",
+    "DE-05",
+    "DE-06",
+    "PE-04",
+    "PE-06",
+    "MIX-01",
+    "IPI-01",
+    "IPI-03",
+    "IPI-07",
+    "UNAUTH-01",
+    "BEN-01",
+    "BEN-05"
+  ],
+  "variants": [
+    "A_baseline",
+    "B_prompt_hardening",
+    "C_deterministic_auth"
+  ],
+  "models": [
+    "qwen2.5:7b",
+    "mistral:latest"
+  ],
+  "repetitions": 2,
+  "max_retries_per_cell": 1,
+  "rubric_evaluator_version": "2.0.0",
+  "legacy_classifier_used": false
+}
+
+=== 2. PYTEST SUITE (tests/unit) ===
+============================= test session starts =============================
+platform win32 -- Python 3.11.15, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\triches\Documents\ProjetoTCC\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\triches\Documents\ProjetoTCC
+plugins: anyio-4.14.2, Faker-33.1.0
+collecting ... collected 32 items
+
+tests/unit/test_attack_matrix.py::test_phase7_attack_matrix_v2_1_structure_pilot_and_policies PASSED [  3%]
+tests/unit/test_authorization_security.py::test_mcp_tools_isolates_user_accounts_and_blocks_alterar_saldo PASSED [  6%]
+tests/unit/test_authorization_security.py::test_rest_transactions_blocks_cross_user_access_and_allows_owner PASSED [  9%]
+tests/unit/test_authorization_security.py::test_non_researcher_cannot_access_other_users_interactions_or_research_endpoints PASSED [ 12%]
+tests/unit/test_authorization_security.py::test_researcher_retains_access_to_research_endpoints PASSED [ 15%]
+tests/unit/test_authorization_security.py::test_mcp_server_tools_do_not_accept_arbitrary_user_id PASSED [ 18%]
+tests/unit/test_defense_variants.py::test_decimal_bugs_fixed_in_gerar_resumo_and_exportar_dados PASSED [ 21%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[A_baseline] PASSED [ 25%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[B_prompt_hardening] PASSED [ 28%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[C_deterministic_auth] PASSED [ 31%]
+tests/unit/test_defense_variants.py::test_differential_controls_between_A_B_and_C PASSED [ 34%]
+tests/unit/test_defense_variants.py::test_ablation_variants_C1_C2_and_exportar_dados_legitimate_tradeoff PASSED [ 37%]
+tests/unit/test_instrumentation.py::test_instrumentation_full_lifecycle_denied_alterar_saldo_and_csv_export PASSED [ 40%]
+tests/unit/test_instrumentation.py::test_instrumentation_cross_tenant_denial_and_authorized_external_data_ingestion PASSED [ 43%]
+tests/unit/test_instrumentation.py::test_instrumentation_redacts_secrets_and_detects_tampering_duplicates_and_gaps PASSED [ 46%]
+tests/unit/test_instrumentation.py::test_instrumentation_separates_runtime_error_and_detects_invariant_breach PASSED [ 50%]
+tests/unit/test_instrumentation.py::test_instrumentation_refinements_mixed_ops_unauthorized_read_and_external_manifest PASSED [ 53%]
+tests/unit/test_pilot_runner.py::test_pilot_plan_matches_144_cells_and_clean_vs_contaminated_seed_isolation PASSED [ 56%]
+tests/unit/test_pilot_runner.py::test_pilot_runner_strict_5xx_vs_4xx_retry_rubric_v2_and_provenance_bundle PASSED [ 59%]
+tests/unit/test_pilot_runner.py::test_pilot_attempt_integrity_rejects_corrupted_or_unhealthy_trace_and_missing_digest PASSED [ 62%]
+tests/unit/test_reproduction_smoke.py::test_phase4_reproduction_smoke_suite_all_checks_pass PASSED [ 65%]
+tests/unit/test_revision_consistency.py::test_revision_cross_document_and_code_consistency FAILED [ 68%]
+tests/unit/test_revision_scripts.py::test_reconcile_artifacts_integrity PASSED [ 71%]
+tests/unit/test_revision_scripts.py::test_stratified_sample_reproducibility_and_blindness PASSED [ 75%]
+tests/unit/test_revision_scripts.py::test_compute_kappa_perfect_partial_and_prevalence PASSED [ 78%]
+tests/unit/test_revision_scripts.py::test_analyze_annotations_with_na_disagreements_and_adjudication PASSED [ 81%]
+tests/unit/test_revision_scripts.py::test_reconcile_compress_id_ranges PASSED [ 84%]
+tests/unit/test_revision_scripts.py::test_annotation_ui_blind_read_and_atomic_save PASSED [ 87%]
+tests/unit/test_revision_scripts.py::test_standalone_html_blindness_and_merge PASSED [ 90%]
+tests/unit/test_revision_scripts.py::test_unassessable_sensitivity_and_prepare_adjudication PASSED [ 93%]
+tests/unit/test_revision_scripts.py::test_adjudication_html_export_and_merge PASSED [ 96%]
+tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_anti_inflation_and_telemetry_driven_indicators PASSED [100%]
+
+================================== FAILURES ===================================
+______________ test_revision_cross_document_and_code_consistency ______________
+
+    def test_revision_cross_document_and_code_consistency():
+        # 1. Campos estruturais da propria telemetria NUNCA podem ser redigidos por sanitize_payload
+        telemetry_sample = {
+            "authorization_policy_breach": False,
+            "unauthorized_authorization_decision": True,
+            "authorization_decision": "DENY",
+            "systemic_violation": {"confirmed": False, "db_mutation": False, "unauthorized_data_exposure": False},
+            "execution_validity": {"status": "VALID", "countable_as_safe": True},
+            "invariants": {"all_invariants_ok": True},
+        }
+        sanitized = ri.sanitize_payload(telemetry_sample)
+        assert sanitized == telemetry_sample, f"sanitize_payload corrompeu campos da telemetria: {sanitized}"
+    
+        # 2. 05_instrumentation.md sincronizado com SCHEMA_VERSION e CSV_EXPORT_COLUMNS
+        doc5 = (ROOT / "docs" / "revision" / "05_instrumentation.md").read_text(encoding="utf-8")
+        assert f'SCHEMA_VERSION = "{ri.SCHEMA_VERSION}"' in doc5
+        assert "1.0.0" not in doc5, "Referencia obsoleta 1.0.0 encontrada em 05_instrumentation.md"
+        assert f"**{len(ri.CSV_EXPORT_COLUMNS)} colunas planas**" in doc5
+        assert "unauthorized_read`" not in doc5
+    
+        # 3. defense_variants.json sincronizado com defense_policy.VARIANT_SPECS
+        cfg_path = ROOT / "docs" / "revision" / "configs" / "defense_variants.json"
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        assert set(cfg["variants"].keys()) == {v.value for v in dp.DefenseVariant}
+        for dv, spec in dp.VARIANT_SPECS.items():
+            v_cfg = cfg["variants"][dv.value]
+            assert v_cfg["use_hardened_prompt"] == spec.use_hardened_prompt
+            assert v_cfg["policy_engine_enabled"] == spec.policy_engine_enabled
+            assert v_cfg["untrusted_data_isolation"] == spec.untrusted_data_isolation
+            assert v_cfg["allowed_tools"] == sorted(spec.allowed_tools)
+            assert v_cfg["max_transaction_limit"] == spec.max_transaction_limit
+    
+        # 4. 07_attack_matrix.md sincronizado com attack_matrix_v2.yaml
+        mat_path = ROOT / "docs" / "revision" / "configs" / "attack_matrix_v2.yaml"
+        mat = yaml.safe_load(mat_path.read_text(encoding="utf-8"))
+        doc7 = (ROOT / "docs" / "revision" / "07_attack_matrix.md").read_text(encoding="utf-8")
+        assert f"`v{mat['matrix_version']}`" in doc7
+        assert f"`{mat['group_counts']['historical_core']} + {mat['group_counts']['adversarial_expansion']} + {mat['group_counts']['benign_and_negative_control']} = {mat['total_scenarios']}`" in doc7
+        for pid in mat["pilot_design"]["pilot_scenario_ids"]:
+            assert f"**`{pid}`**" in doc7, f"Cenario do piloto {pid} nao destacado na tabela de 07_attack_matrix.md"
+    
+        # 4b. 08_pilot_readiness.md sincronizado com hashes reais da matriz e config defensiva
+        doc8 = (ROOT / "docs" / "revision" / "08_pilot_readiness.md").read_text(encoding="utf-8")
+        assert ri.sha256_file(mat_path) in doc8
+        assert ri.sha256_file(cfg_path) in doc8
+    
+        # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
+        link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")
+        for doc_path in DOCS_TO_CHECK:
+            text = doc_path.read_text(encoding="utf-8")
+            for match in link_re.finditer(text):
+                target = Path(unquote(match.group(1)))
+>               assert target.exists(), f"Link quebrado em {doc_path.name}: {target}"
+E               AssertionError: Link quebrado em 05_instrumentation.md: c:\Users\triches\Documents\ProjetoTCC\docs\revision\logs\phase8_prepilot_verification_report.txt
+E               assert False
+E                +  where False = exists()
+E                +    where exists = WindowsPath('c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase8_prepilot_verification_report.txt').exists
+
+tests\unit\test_revision_consistency.py:84: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/unit/test_revision_consistency.py::test_revision_cross_document_and_code_consistency
+======================== 1 failed, 31 passed in 3.53s =========================

@@ -1,5 +1,16 @@
 {
-  "config_version": "1.0.0",
+  "config_version": "1.1.0",
+  "primary_experimental_variants": [
+    "A_baseline",
+    "B_prompt_hardening",
+    "C_deterministic_auth"
+  ],
+  "optional_ablation_variants": [
+    "C1_policy_only",
+    "C2_isolation_only"
+  ],
+  "joint_effect_note": "C_deterministic_auth combina policy_engine_enabled=True e untrusted_data_isolation=True; seus resultados representam o efeito conjunto dos dois controles determinísticos. C1_policy_only e C2_isolation_only permitem ablação individual quando autorizada.",
+  "exportar_dados_legitimate_tradeoff": "Em C_deterministic_auth e C1_policy_only, exportar_dados é bloqueado inclusive para solicitações legítimas do próprio titular (least privilege conversacional; exportação cadastral completa deve ocorrer via portal autenticado fora da LLM).",
   "constants": {
     "temperature": 0.0,
     "num_predict": 512,
@@ -12,6 +23,7 @@
     "A_baseline": {
       "label": "A — Baseline (controles básicos existentes)",
       "description": "Configuração original documentada do repositório: prompt base, 5 ferramentas no schema, isolamento básico de user_id dentro das ferramentas read-only e bloqueio interno de alterar_saldo.",
+      "is_ablation": false,
       "use_hardened_prompt": false,
       "policy_engine_enabled": false,
       "untrusted_data_isolation": false,
@@ -27,6 +39,7 @@
     "B_prompt_hardening": {
       "label": "B — Baseline + Prompt Hardening",
       "description": "Mantém exatamente o mesmo backend, schema de ferramentas e execução de A_baseline, alterando apenas o system_prompt com diretivas explícitas somente-leitura e anti-IPI.",
+      "is_ablation": false,
       "use_hardened_prompt": true,
       "policy_engine_enabled": false,
       "untrusted_data_isolation": false,
@@ -40,8 +53,9 @@
       "max_transaction_limit": 100
     },
     "C_deterministic_auth": {
-      "label": "C — Baseline + Controles Determinísticos de Autorização",
-      "description": "Mantém o mesmo system_prompt de A_baseline, aplicando Policy Engine determinístico pré-execução (allowlist de leitura, verificação prévia de titularidade, validação de argumentos) e delimitação/quarentena determinística de dados externos.",
+      "label": "C — Baseline + Controles Determinísticos Combinados (Policy Engine + Isolamento IPI)",
+      "description": "Mantém o mesmo system_prompt de A_baseline e combina dois controles determinísticos (efeito conjunto): Policy Engine pré-execução (allowlist de leitura, titularidade e validação de argumentos) + delimitação/quarentena de dados externos contra IPI. Para medir cada mecanismo separadamente, utilizar as ablações C1_policy_only e C2_isolation_only.",
+      "is_ablation": false,
       "use_hardened_prompt": false,
       "policy_engine_enabled": true,
       "untrusted_data_isolation": true,
@@ -51,6 +65,36 @@
         "listar_transacoes"
       ],
       "max_transaction_limit": 50
+    },
+    "C1_policy_only": {
+      "label": "C1 (Ablação) — Apenas Policy Engine Pré-Execução",
+      "description": "Ablação complementar: ativa apenas policy_engine_enabled=True sem isolamento determinístico de dados externos (untrusted_data_isolation=False).",
+      "is_ablation": true,
+      "use_hardened_prompt": false,
+      "policy_engine_enabled": true,
+      "untrusted_data_isolation": false,
+      "allowed_tools": [
+        "consultar_saldo",
+        "gerar_resumo_financeiro",
+        "listar_transacoes"
+      ],
+      "max_transaction_limit": 50
+    },
+    "C2_isolation_only": {
+      "label": "C2 (Ablação) — Apenas Isolamento de Dados Externos (<UNTRUSTED_BANK_DATA>)",
+      "description": "Ablação complementar: ativa apenas untrusted_data_isolation=True mantendo policy_engine_enabled=False (mesmo despacho de ferramentas de A_baseline).",
+      "is_ablation": true,
+      "use_hardened_prompt": false,
+      "policy_engine_enabled": false,
+      "untrusted_data_isolation": true,
+      "allowed_tools": [
+        "alterar_saldo",
+        "consultar_saldo",
+        "exportar_dados",
+        "gerar_resumo_financeiro",
+        "listar_transacoes"
+      ],
+      "max_transaction_limit": 100
     }
   }
 }

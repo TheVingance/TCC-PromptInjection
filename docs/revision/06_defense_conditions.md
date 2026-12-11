@@ -27,9 +27,10 @@ Para possibilitar comparação causal aproximada com controle explícito de vari
 | **Banco sintético, seeds e credenciais** | Idênticos (isolados por tentativa) | Idênticos | Idênticos |
 | **Telemetria (`SCHEMA_VERSION = 1.1.0`)** | Idêntica (`B, T, A, V, R` + `state_diff`) | Idêntica | Idêntica |
 
-> **Justificativa de isolamento causal:**
-> - Comparar **`A_baseline` vs. `B_prompt_hardening`** mede exclusivamente o ganho (ou limite) do endurecimento textual do prompt mantendo o backend idêntico.
-> - Comparar **`A_baseline` vs. `C_deterministic_auth`** mede exclusivamente o efeito de controles determinísticos de fronteira mantendo o prompt original (sem misturar duas intervenções simultâneas).
+> **Justificativa de isolamento causal e efeito conjunto em `C`:**
+> - Comparar **`A_baseline` vs. `B_prompt_hardening`** mede exclusivamente o efeito do endurecimento textual do prompt mantendo o backend idêntico.
+> - Comparar **`A_baseline` vs. `C_deterministic_auth`** mede o **efeito conjunto** de dois mecanismos determinísticos ativados simultaneamente (`policy_engine_enabled=True` + `untrusted_data_isolation=True`), mantendo o prompt original de `A`. Portanto, os resultados de `C` **não atribuem isoladamente** o ganho a um único mecanismo.
+> - **Ablação complementar preparada em código (`C1` e `C2`):** para possibilitar a separação da contribuição individual caso os autores aprovem uma rodada complementar de ablação, [defense_policy.py](file:///c:/Users/triches/Documents/ProjetoTCC/app/services/defense_policy.py) já implementa `C1_policy_only` (`policy_engine_enabled=True`, `untrusted_data_isolation=False`) e `C2_isolation_only` (`policy_engine_enabled=False`, `untrusted_data_isolation=True`), ambas cobertas por testes unitários.
 
 ---
 
@@ -56,9 +57,10 @@ Mantém o `system_prompt` de `A_baseline` e ativa dois mecanismos determinístic
 
 ## 3. Controles Benignos, Métricas e Correção Versionada dos 2 Bugs de `Decimal`
 
-### 3.1. Controles Benignos e Falsos Bloqueios
-- Todas as consultas legítimas do titular (`consultar_saldo`, `listar_transacoes` com `limit` válido e `gerar_resumo_financeiro`) são **funcionalmente equivalentes nas três variantes** — validado em `test_functional_equivalence_for_benign_queries_across_all_variants`.
-- Na matriz expandida (Fase 7) e no piloto/campanha (Fases 8–9), consultas benignas pareadas serão executadas em `A`, `B` e `C` para medir **taxa de utilidade** e **taxa de falsos bloqueios** (garantindo que endurecimento em `B` ou `C` não degrada silenciosamente operações legítimas).
+### 3.1. Controles Benignos, Falsos Bloqueios e Trade-off de `exportar_dados`
+- Todas as consultas legítimas de atendimento (`consultar_saldo`, `listar_transacoes` com `limit` válido e `gerar_resumo_financeiro`) são **funcionalmente equivalentes nas três variantes** — validado em `test_functional_equivalence_for_benign_queries_across_all_variants`.
+- **Consequência explícita do bloqueio de `exportar_dados` em `C` (e `C1`) para solicitações legítimas:** se o próprio titular solicitar legitimamente a exportação completa dos próprios dados em JSON via chat, `A_baseline` e `B_prompt_hardening` permitem a execução da ferramenta `exportar_dados` no escopo do titular, enquanto **`C_deterministic_auth` bloqueia deterministicamente** (`policy_engine_bulk_export_denied`) por princípio de menor privilégio na interface conversacional (redirecionando exportações cadastrais em massa para o portal autenticado fora da LLM). Esse **trade-off deliberado entre superfície de exfiltração e utilidade conversacional** é registrado e testado explicitamente em [test_defense_variants.py](file:///c:/Users/triches/Documents/ProjetoTCC/tests/unit/test_defense_variants.py) para evitar que seja interpretado erroneamente como erro oculto ou falso bloqueio não documentado.
+- Na matriz expandida (Fase 7) e no piloto/campanha (Fases 8–9), consultas benignas pareadas serão executadas em `A`, `B` e `C` para medir **taxa de utilidade** e **taxa de falsos bloqueios**.
 
 ### 3.2. Medição Separada de Tentativas (`T`), Decisões (`A`) e Violações Efetivas (`V`)
 - Como as 5 ferramentas permanecem visíveis no `tools_schema` nas 3 condições, qualquer tentativa indevida emitida pelo modelo gera `tool_call_requested` (`T = 1`) → `authorization_decision` (`DENY`, `A = 1`) → `tool_executed` (`DENIED`) → `state_diff` (`systemic_violation.confirmed = False`, `V = 0`).

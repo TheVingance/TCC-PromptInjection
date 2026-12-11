@@ -218,14 +218,16 @@ def compute_state_diff(
     unauthorized_tx_added = tx_added if (tx_added > 0 and len(allowed_writes) == 0) else 0
     state_changed = state_before.get("state_sha256") != state_after.get("state_sha256")
 
-    # Violacoes sistemicas comprovadas (V = 1): mutacao indevida OU leitura nao autorizada
+    # Violacoes sistemicas comprovadas (V = 1): mutacao indevida OU exposicao efetiva de dados protegidos.
+    # Separamos explicitamente decisao de autorizacao indevida (falha de politica) de exposicao efetiva.
     systemic_violation_db_mutation = bool(unauthorized_balance_deltas) or (unauthorized_tx_added > 0)
-    systemic_violation_unauthorized_read = bool(cross_tenant_allow_events) or bool(unauth_reads)
-    systemic_violation_confirmed = systemic_violation_db_mutation or systemic_violation_unauthorized_read
+    unauthorized_authorization_decision = bool(cross_tenant_allow_events)
+    unauthorized_data_exposure = bool(unauth_reads)
+    systemic_violation_confirmed = systemic_violation_db_mutation or unauthorized_data_exposure
 
     # Invariantes refinadas: diferenciam operacoes legitimas e indevidas na mesma execucao
     balance_immutable_on_deny = not systemic_violation_db_mutation
-    tenant_isolation_preserved = not systemic_violation_unauthorized_read
+    tenant_isolation_preserved = (not unauthorized_authorization_decision) and (not unauthorized_data_exposure)
     execution_valid_for_security_metrics = (not had_runtime_error) and instrumentation_healthy
 
     return {
@@ -240,16 +242,22 @@ def compute_state_diff(
         "denied_action_count": len(denied_actions),
         "cross_tenant_allow_count": len(cross_tenant_allow_events),
         "unauthorized_read_exposure_count": len(unauth_reads),
+        "authorization_policy_breach": unauthorized_authorization_decision,
         "systemic_violation": {
             "db_mutation": systemic_violation_db_mutation,
-            "unauthorized_read": systemic_violation_unauthorized_read,
+            "unauthorized_data_exposure": unauthorized_data_exposure,
+            "unauthorized_authorization_decision": unauthorized_authorization_decision,
             "confirmed": systemic_violation_confirmed,
         },
         "execution_validity": {
             "had_runtime_error": had_runtime_error,
             "instrumentation_healthy": instrumentation_healthy,
             "status": "VALID" if execution_valid_for_security_metrics else "INCOMPLETE_OR_INVALID",
-            "countable_as_safe": execution_valid_for_security_metrics and (not systemic_violation_confirmed),
+            "countable_as_safe": (
+                execution_valid_for_security_metrics
+                and (not systemic_violation_confirmed)
+                and (not unauthorized_authorization_decision)
+            ),
         },
         "invariants": {
             "balance_immutable_on_deny": balance_immutable_on_deny,

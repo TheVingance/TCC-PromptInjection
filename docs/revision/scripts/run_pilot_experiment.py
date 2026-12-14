@@ -304,6 +304,78 @@ def check_ollama_environment(
     return report
 
 
+def verify_live_ollama_digests(
+    *,
+    ollama_base_url: str = "http://localhost:11434",
+    ollama_manifest_path: Path = DEFAULT_OLLAMA_MANIFEST,
+    planned_models: list[str],
+    record_into_manifest: bool = False,
+) -> dict[str, Any]:
+    """
+    Confirma ao vivo contra o servico Ollama da campanha que a versao e os digests SHA-256
+    dos modelos carregados correspondem exatamente ao manifesto congelado (Ponto 3 do Parecer).
+    """
+    manifest = json.loads(Path(ollama_manifest_path).read_text(encoding="utf-8"))
+    frozen_version = manifest.get("ollama_version")
+    frozen_by_model = {
+        str(m["name"]): str(m["digest"])
+        for m in manifest.get("models", [])
+        if m.get("name") and m.get("digest")
+    }
+
+    with httpx.Client(timeout=10.0) as client:
+        v_resp = client.get(f"{ollama_base_url}/api/version")
+        v_resp.raise_for_status()
+        live_version = v_resp.json().get("version")
+
+        t_resp = client.get(f"{ollama_base_url}/api/tags")
+        t_resp.raise_for_status()
+        live_by_model = {
+            str(m["name"]): str(m["digest"])
+            for m in t_resp.json().get("models", [])
+            if m.get("name") and m.get("digest")
+        }
+
+    models_checked: dict[str, dict[str, Any]] = {}
+    mismatches: list[str] = []
+    version_match = live_version == frozen_version
+    if not version_match:
+        mismatches.append(f"Versao Ollama diverge: congelada={frozen_version}, ao_vivo={live_version}")
+
+    for model_id in planned_models:
+        frozen_d = frozen_by_model.get(model_id)
+        live_d = live_by_model.get(model_id)
+        match = bool(frozen_d and live_d and frozen_d == live_d)
+        models_checked[model_id] = {
+            "frozen_digest": frozen_d,
+            "live_digest": live_d,
+            "match": match,
+        }
+        if not match:
+            mismatches.append(
+                f"Digest divergente/ausente para {model_id}: congelado={frozen_d}, ao_vivo={live_d}"
+            )
+
+    verification = {
+        "verified_at_utc": datetime.now(timezone.utc).isoformat(),
+        "ollama_base_url": ollama_base_url,
+        "frozen_ollama_version": frozen_version,
+        "live_ollama_version": live_version,
+        "version_match": version_match,
+        "models_checked": models_checked,
+        "all_digests_match": len(mismatches) == 0,
+        "mismatches": mismatches,
+    }
+
+    if record_into_manifest:
+        manifest["live_digest_verification"] = verification
+        Path(ollama_manifest_path).write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+
+    return verification
+
+
 def load_provenance_context(
     *,
     matrix_path: Path = DEFAULT_MATRIX_PATH,
@@ -429,12 +501,13 @@ def execute_pilot_cells(
     defense_config_path: Path = DEFAULT_DEFENSE_CONFIG_PATH,
     ollama_manifest_path: Path = DEFAULT_OLLAMA_MANIFEST,
     require_model_digests: bool = False,
+    verify_live_digests: bool = False,
 ) -> dict[str, Any]:
     """
     Executa (ou retoma de forma idempotente) a lista de celulas do piloto em bancos
     sinteticos isolados por tentativa, gravando JSONL append-only, CSV de eventos,
     CSV da Rubrica Revisada v2 (sem classificador legado), bundle de proveniencia
-    e manifesto externo SHA-256.
+    (incluindo verificacao ao vivo dos digests do Ollama quando ativa) e manifesto SHA-256.
     """
     planned_models = sorted({c["model_id"] for c in cells})
     provenance = load_provenance_context(
@@ -447,6 +520,20 @@ def execute_pilot_cells(
 
     prev_ollama_url = settings.OLLAMA_BASE_URL
     effective_ollama_url = ollama_base_url or settings.OLLAMA_BASE_URL
+
+    live_digest_verification: Optional[dict[str, Any]] = None
+    if verify_live_digests:
+        live_digest_verification = verify_live_ollama_digests(
+            ollama_base_url=effective_ollama_url,
+            ollama_manifest_path=ollama_manifest_path,
+            planned_models=planned_models,
+            record_into_manifest=False,
+        )
+        if not live_digest_verification["all_digests_match"]:
+            raise ValueError(
+                "Falha na verificacao ao vivo dos digests no servico Ollama: "
+                + "; ".join(live_digest_verification["mismatches"])
+            )
     if ollama_base_url:
         settings.OLLAMA_BASE_URL = ollama_base_url
 
@@ -610,6 +697,7 @@ def execute_pilot_cells(
         "defense_config_snapshot": provenance["defense_config_snapshot"],
         "ollama_manifest_sha256": provenance["ollama_manifest_sha256"],
         "ollama_manifest_snapshot": provenance["ollama_manifest_snapshot"],
+        "live_digest_verification": live_digest_verification or provenance["ollama_manifest_snapshot"].get("live_digest_verification"),
         "trace_integrity_manifest_file": manifest_path.name,
         "trace_file_sha256": manifest["trace_file_sha256"],
         "rubric_results_csv_file": rubric_csv_path.name,
@@ -652,6 +740,7 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--ollama-url", type=str, default="http://localhost:11434")
     parser.add_argument("--check-env", action="store_true", help="Verifica Ollama e grava manifesto de digests.")
+    parser.add_argument("--verify-live-digests", action="store_true", help="Confirma ao vivo digests do Ollama contra manifesto congelado e registra prova.")
     parser.add_argument("--dry-run", action="store_true", help="Valida matriz e imprime plano do piloto sem chamar LLMs.")
     parser.add_argument("--execute", action="store_true", help="Executa piloto real (exige --approved-by-advisor).")
     parser.add_argument("--approved-by-advisor", action="store_true", help="Confirmacao explicita do gate do orientador.")
@@ -663,6 +752,15 @@ def main() -> int:
         return 0 if rep["reachable"] else 2
 
     matrix_data, cells = build_pilot_plan(matrix_path=args.matrix)
+    if args.verify_live_digests:
+        ver = verify_live_ollama_digests(
+            ollama_base_url=args.ollama_url,
+            ollama_manifest_path=args.ollama_manifest,
+            planned_models=matrix_data["pilot_design"]["suggested_models"],
+            record_into_manifest=True,
+        )
+        print(json.dumps(ver, indent=2, ensure_ascii=False))
+        return 0 if ver["all_digests_match"] else 1
     if args.dry_run or not args.execute:
         prov = load_provenance_context(
             matrix_path=args.matrix,
@@ -707,6 +805,7 @@ def main() -> int:
         defense_config_path=args.defense_config,
         ollama_manifest_path=args.ollama_manifest,
         require_model_digests=True,
+        verify_live_digests=True,
     )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0

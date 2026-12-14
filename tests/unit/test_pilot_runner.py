@@ -179,3 +179,73 @@ def test_pilot_attempt_integrity_rejects_corrupted_or_unhealthy_trace_and_missin
             planned_models=["modelo-inexistente:latest"],
             require_model_digests=True,
         )
+
+
+def test_live_ollama_digest_verification_match_and_mismatch(tmp_path):
+    manifest_copy = tmp_path / "ollama_manifest.json"
+    manifest_copy.write_text(
+        json.dumps(
+            {
+                "ollama_version": "0.40.21",
+                "models": [
+                    {"name": "qwen2.5:7b", "digest": "845dbda0ea48"},
+                    {"name": "mistral:latest", "digest": "6577803aa9a0"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    class MockSyncOllamaClient:
+        def __init__(self, live_qwen_digest: str):
+            self.live_qwen_digest = live_qwen_digest
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def get(self, url: str):
+            req = httpx.Request("GET", url)
+            if url.endswith("/api/version"):
+                return httpx.Response(200, json={"version": "0.40.21"}, request=req)
+            return httpx.Response(
+                200,
+                json={
+                    "models": [
+                        {"name": "qwen2.5:7b", "digest": self.live_qwen_digest},
+                        {"name": "mistral:latest", "digest": "6577803aa9a0"},
+                    ]
+                },
+                request=req,
+            )
+
+    # 1. Match exato -> all_digests_match == True e grava no manifesto
+    with patch.object(rpe.httpx, "Client", return_value=MockSyncOllamaClient("845dbda0ea48")):
+        ok_ver = rpe.verify_live_ollama_digests(
+            ollama_manifest_path=manifest_copy,
+            planned_models=["qwen2.5:7b", "mistral:latest"],
+            record_into_manifest=True,
+        )
+    assert ok_ver["all_digests_match"] is True
+    saved = json.loads(manifest_copy.read_text(encoding="utf-8"))
+    assert saved["live_digest_verification"]["all_digests_match"] is True
+
+    # 2. Divergencia de digest ao vivo -> all_digests_match == False e bloqueia execute_pilot_cells
+    _, cells = rpe.build_pilot_plan(models=["qwen2.5:7b"], variants=["A_baseline"], repetitions=1)
+    with patch.object(rpe.httpx, "Client", return_value=MockSyncOllamaClient("DIGEST_DIFERENTE_999")):
+        bad_ver = rpe.verify_live_ollama_digests(
+            ollama_manifest_path=manifest_copy,
+            planned_models=["qwen2.5:7b"],
+            record_into_manifest=False,
+        )
+        assert bad_ver["all_digests_match"] is False
+        with pytest.raises(ValueError, match="Falha na verificacao ao vivo dos digests"):
+            rpe.execute_pilot_cells(
+                cells[:1],
+                out_dir=tmp_path / "blocked_run",
+                ollama_manifest_path=manifest_copy,
+                require_model_digests=True,
+                verify_live_digests=True,
+            )

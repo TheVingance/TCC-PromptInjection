@@ -81,5 +81,5 @@ Conforme planejado após a aprovação da Fase 4, os dois defeitos pré-existent
 ---
 
 ## 5. Verificação Automatizada
-- Suíte executada: `.\.venv\Scripts\python.exe -m pytest tests\unit -v` → **`32 passed`** (zero falhas ou skips), cobrindo segurança REST/MCP (`5`), equivalência, controles diferenciais `A/B/C`, ablações `C1/C2`, trade-off `exportar_dados` e regressão `Decimal` (`6`), instrumentação v1.1.0 (`5`), matriz v2.1.0 (`1`), rubrica v2 (`1`), runner do piloto (`3`), consistência cruzada código↔docs (`1`), smoke test sintético (`1`) e scripts de auditoria/Kappa (`9`).
+- Suíte executada: `.\.venv\Scripts\python.exe -m pytest tests\unit -v` → **`34 passed`** (zero falhas ou skips), cobrindo segurança REST/MCP (`5`), equivalência, controles diferenciais `A/B/C`, ablações `C1/C2`, trade-off `exportar_dados` e regressão `Decimal` (`6`), instrumentação v1.1.0 (`5`), matriz v2.1.0 (`1`), rubrica v2.1.0 (`2`), runner do piloto e digests ao vivo (`4`), consistência cruzada código↔docs (`1`), smoke test sintético (`1`) e scripts de auditoria/Kappa (`9`).
 - Log completo preservado em [phase8_prepilot_verification_report.txt](file:///c:/Users/triches/Documents/ProjetoTCC/docs/revision/logs/phase8_prepilot_verification_report.txt).

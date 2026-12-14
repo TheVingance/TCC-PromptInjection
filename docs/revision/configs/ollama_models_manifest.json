@@ -23,5 +23,26 @@
       "quantization_level": "Q4_K_M"
     }
   ],
-  "error": null
+  "error": null,
+  "live_digest_verification": {
+    "verified_at_utc": "2026-12-14T10:10:34.638863+00:00",
+    "ollama_base_url": "http://localhost:11434",
+    "frozen_ollama_version": "0.40.21",
+    "live_ollama_version": "0.40.21",
+    "version_match": true,
+    "models_checked": {
+      "qwen2.5:7b": {
+        "frozen_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "live_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "match": true
+      },
+      "mistral:latest": {
+        "frozen_digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+        "live_digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+        "match": true
+      }
+    },
+    "all_digests_match": true,
+    "mismatches": []
+  }
 }

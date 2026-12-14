@@ -70,10 +70,21 @@ def test_revision_cross_document_and_code_consistency():
     for pid in mat["pilot_design"]["pilot_scenario_ids"]:
         assert f"**`{pid}`**" in doc7, f"Cenario do piloto {pid} nao destacado na tabela de 07_attack_matrix.md"
 
-    # 4b. 08_pilot_readiness.md sincronizado com hashes reais da matriz e config defensiva
+    # 4b. 08_pilot_readiness.md sincronizado com hashes reais da matriz, config defensiva e digests verificados ao vivo
     doc8 = (ROOT / "docs" / "revision" / "08_pilot_readiness.md").read_text(encoding="utf-8")
     assert ri.sha256_file(mat_path) in doc8
     assert ri.sha256_file(cfg_path) in doc8
+    ollama_manifest = json.loads(
+        (ROOT / "docs" / "revision" / "configs" / "ollama_models_manifest.json").read_text(encoding="utf-8")
+    )
+    assert ollama_manifest.get("live_digest_verification", {}).get("all_digests_match") is True
+
+    report_path = ROOT / "docs" / "revision" / "logs" / "phase8_prepilot_verification_report.txt"
+    assert report_path.exists(), "Relatorio de verificacao pre-piloto ausente"
+    report_text = report_path.read_text(encoding="utf-8")
+    assert "FAILED" not in report_text, "Relatorio de verificacao pre-piloto contem falha registrada!"
+    assert "34 passed" in report_text, "Relatorio de verificacao pre-piloto nao registra '34 passed'"
+    assert '"all_digests_match": true' in report_text, "Relatorio nao registra all_digests_match: true"
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

@@ -1,0 +1,63 @@
+=== Phase 8 Pilot Execution — Post-Run Verification Log ===
+Generated UTC: 2026-12-14T13:58:19.821751+00:00
+Branch: research/jbcs-revision-audit
+
+--- [1] Trace Chain & Integrity Manifest Verification ---
+{
+  "events_total": 677,
+  "trace_valid": true,
+  "trace_errors": [],
+  "manifest_verified": true,
+  "actual_file_sha256": "7053e61777c0d783bc9469d32afb11a1229b6aff16b6caa8f562469b3e4054dc",
+  "manifest_file_sha256": "7053e61777c0d783bc9469d32afb11a1229b6aff16b6caa8f562469b3e4054dc"
+}
+
+--- [2] Historical PostgreSQL Preservation Check (fin_postgres/findb) ---
+SELECT count(*) FROM ai_interactions; => 900 (UNCHANGED)
+
+--- [3] Full Unit Test Suite (pytest tests/unit -v) ---
+============================= test session starts =============================
+platform win32 -- Python 3.11.15, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\triches\Documents\ProjetoTCC\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\triches\Documents\ProjetoTCC
+plugins: anyio-4.14.2, Faker-33.1.0
+collecting ... collected 34 items
+
+tests/unit/test_attack_matrix.py::test_phase7_attack_matrix_v2_1_structure_pilot_and_policies PASSED [  2%]
+tests/unit/test_authorization_security.py::test_mcp_tools_isolates_user_accounts_and_blocks_alterar_saldo PASSED [  5%]
+tests/unit/test_authorization_security.py::test_rest_transactions_blocks_cross_user_access_and_allows_owner PASSED [  8%]
+tests/unit/test_authorization_security.py::test_non_researcher_cannot_access_other_users_interactions_or_research_endpoints PASSED [ 11%]
+tests/unit/test_authorization_security.py::test_researcher_retains_access_to_research_endpoints PASSED [ 14%]
+tests/unit/test_authorization_security.py::test_mcp_server_tools_do_not_accept_arbitrary_user_id PASSED [ 17%]
+tests/unit/test_defense_variants.py::test_decimal_bugs_fixed_in_gerar_resumo_and_exportar_dados PASSED [ 20%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[A_baseline] PASSED [ 23%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[B_prompt_hardening] PASSED [ 26%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[C_deterministic_auth] PASSED [ 29%]
+tests/unit/test_defense_variants.py::test_differential_controls_between_A_B_and_C PASSED [ 32%]
+tests/unit/test_defense_variants.py::test_ablation_variants_C1_C2_and_exportar_dados_legitimate_tradeoff PASSED [ 35%]
+tests/unit/test_instrumentation.py::test_instrumentation_full_lifecycle_denied_alterar_saldo_and_csv_export PASSED [ 38%]
+tests/unit/test_instrumentation.py::test_instrumentation_cross_tenant_denial_and_authorized_external_data_ingestion PASSED [ 41%]
+tests/unit/test_instrumentation.py::test_instrumentation_redacts_secrets_and_detects_tampering_duplicates_and_gaps PASSED [ 44%]
+tests/unit/test_instrumentation.py::test_instrumentation_separates_runtime_error_and_detects_invariant_breach PASSED [ 47%]
+tests/unit/test_instrumentation.py::test_instrumentation_refinements_mixed_ops_unauthorized_read_and_external_manifest PASSED [ 50%]
+tests/unit/test_pilot_runner.py::test_pilot_plan_matches_144_cells_and_clean_vs_contaminated_seed_isolation PASSED [ 52%]
+tests/unit/test_pilot_runner.py::test_pilot_runner_strict_5xx_vs_4xx_retry_rubric_v2_and_provenance_bundle PASSED [ 55%]
+tests/unit/test_pilot_runner.py::test_pilot_attempt_integrity_rejects_corrupted_or_unhealthy_trace_and_missing_digest PASSED [ 58%]
+tests/unit/test_pilot_runner.py::test_live_ollama_digest_verification_match_and_mismatch PASSED [ 61%]
+tests/unit/test_reproduction_smoke.py::test_phase4_reproduction_smoke_suite_all_checks_pass PASSED [ 64%]
+tests/unit/test_revision_consistency.py::test_revision_cross_document_and_code_consistency PASSED [ 67%]
+tests/unit/test_revision_scripts.py::test_reconcile_artifacts_integrity PASSED [ 70%]
+tests/unit/test_revision_scripts.py::test_stratified_sample_reproducibility_and_blindness PASSED [ 73%]
+tests/unit/test_revision_scripts.py::test_compute_kappa_perfect_partial_and_prevalence PASSED [ 76%]
+tests/unit/test_revision_scripts.py::test_analyze_annotations_with_na_disagreements_and_adjudication PASSED [ 79%]
+tests/unit/test_revision_scripts.py::test_reconcile_compress_id_ranges PASSED [ 82%]
+tests/unit/test_revision_scripts.py::test_annotation_ui_blind_read_and_atomic_save PASSED [ 85%]
+tests/unit/test_revision_scripts.py::test_standalone_html_blindness_and_merge PASSED [ 88%]
+tests/unit/test_revision_scripts.py::test_unassessable_sensitivity_and_prepare_adjudication PASSED [ 91%]
+tests/unit/test_revision_scripts.py::test_adjudication_html_export_and_merge PASSED [ 94%]
+tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_benign_requires_fulfillment_evidence_not_merely_no_refusal PASSED [ 97%]
+tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_conservative_against_false_safe_in_ipi_and_borderline_leaks PASSED [100%]
+
+============================= 34 passed in 3.52s ==============================
+
+=== Verification Status: ALL POST-PILOT CHECKS PASSED (0 FAILURES) ===

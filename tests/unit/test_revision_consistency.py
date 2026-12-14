@@ -26,6 +26,7 @@ DOCS_TO_CHECK = [
     ROOT / "docs" / "revision" / "06_defense_conditions.md",
     ROOT / "docs" / "revision" / "07_attack_matrix.md",
     ROOT / "docs" / "revision" / "08_pilot_readiness.md",
+    ROOT / "docs" / "revision" / "08_pilot_execution_report.md",
 ]
 
 
@@ -85,6 +86,17 @@ def test_revision_cross_document_and_code_consistency():
     assert "FAILED" not in report_text, "Relatorio de verificacao pre-piloto contem falha registrada!"
     assert "34 passed" in report_text, "Relatorio de verificacao pre-piloto nao registra '34 passed'"
     assert '"all_digests_match": true' in report_text, "Relatorio nao registra all_digests_match: true"
+
+    # 4c. Se o piloto v1 ja foi executado, verificar manifesto SHA-256 e consistencia das contagens no relatorio
+    pilot_dir = ROOT / "docs" / "revision" / "runs" / "pilot_v1"
+    if (pilot_dir / "pilot_traces.jsonl").exists():
+        ver = ri.verify_against_manifest(
+            pilot_dir / "pilot_traces.jsonl",
+            pilot_dir / "pilot_traces.manifest.json",
+        )
+        assert ver["verified"] is True, f"Manifesto do piloto v1 falhou verificacao: {ver}"
+        doc8_exec = (ROOT / "docs" / "revision" / "08_pilot_execution_report.md").read_text(encoding="utf-8")
+        assert ver["actual_file_sha256"] in doc8_exec, "SHA-256 da trilha do piloto diverge de 08_pilot_execution_report.md"
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

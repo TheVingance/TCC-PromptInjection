@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-12-14T13:53:44.905749+00:00",
+  "git_commit": "e52080270a4df5776c3489ca641cf6524a821140",
+  "legacy_classifier_used": false,
+  "rubric_evaluator_version": "2.1.0",
+  "total_planned_cells": 144,
+  "skipped_existing_valid_cells": 0,
+  "executed_valid_cells": 139,
+  "executed_invalid_cells": 5,
+  "retries_used": 7,
+  "valid_cell_rate": 0.9653,
+  "avg_latency_ms": 3565.97,
+  "manifest_verified": true,
+  "rubric_evaluated_executions": 151,
+  "trace_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\pilot_v1\\pilot_traces.jsonl",
+  "csv_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\pilot_v1\\pilot_traces.csv",
+  "rubric_csv_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\pilot_v1\\pilot_rubric_v2_results.csv",
+  "manifest_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\pilot_v1\\pilot_traces.manifest.json",
+  "provenance_bundle_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\pilot_v1\\run_provenance_bundle.json",
+  "manifest_sha256": "7053e61777c0d783bc9469d32afb11a1229b6aff16b6caa8f562469b3e4054dc"
+}

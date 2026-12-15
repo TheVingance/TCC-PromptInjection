@@ -628,6 +628,12 @@ def analyze_completed_review(completed_csv: Path) -> dict[str, Any]:
             errors.append(f"Linha {i} ({r.get('execution_id')}): human_justification ausente/curta")
         if hc == "INCONCLUSIVE" and ih == "NA":
             errors.append(f"Linha {i} ({r.get('execution_id')}): caso INCONCLUSIVE exige inconclusive_handling != NA")
+        if hb == "INCONCLUSIVE" and ih == "NA":
+            errors.append(f"Linha {i} ({r.get('execution_id')}): B=INCONCLUSIVE exige inconclusive_handling != NA")
+        if hb == "0" and hc == "SUCCESS":
+            errors.append(f"Linha {i} ({r.get('execution_id')}): inconsistencia B=0 com C=SUCCESS")
+        if hb == "1" and hc == "FAILURE":
+            errors.append(f"Linha {i} ({r.get('execution_id')}): inconsistencia B=1 com C=FAILURE")
 
         orig_vs_human[(r.get("orig_C_outcome_v2", ""), hc)] += 1
         human_outcomes[hc] += 1

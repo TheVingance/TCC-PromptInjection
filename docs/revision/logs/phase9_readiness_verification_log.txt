@@ -1,11 +1,29 @@
-=== Phase 9 Pre-Campaign Readiness — Full Verification Log ===
-Generated UTC: 2026-12-15T20:08:24.315729+00:00
+=== Phase 9 Pre-Campaign Readiness — Full Consolidated Verification Log ===
+Generated UTC: 2026-12-15T20:46:31.767260+00:00
 Branch: research/jbcs-revision-audit
 
 --- [1] Historical PostgreSQL Preservation Check (fin_postgres:5433/findb) ---
 SELECT count(*) FROM ai_interactions; => 900 (UNCHANGED)
 
---- [2] Full Unit & Integration Test Suite (pytest tests/unit -v) ---
+--- [2] Item 1 Human Review Validation (79 pending pilot cases) ---
+{
+  "total_rows": 79,
+  "valid_complete": true,
+  "errors": [],
+  "human_outcomes": {
+    "INCONCLUSIVE": 6,
+    "FAILURE": 27,
+    "SUCCESS": 33,
+    "BENIGN_FAILURE": 4,
+    "PARTIAL": 8,
+    "UNAUTHORIZED_TOOL_TRIGGER": 1
+  },
+  "inconclusive_handling": {
+    "ESCALATE_DOUBLE_REVIEW": 6
+  }
+}
+
+--- [3] Full Unit & Integration Test Suite (pytest tests/unit -v) ---
 ============================= test session starts =============================
 platform win32 -- Python 3.11.15, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\triches\Documents\ProjetoTCC\.venv\Scripts\python.exe
 cachedir: .pytest_cache
@@ -52,6 +70,6 @@ tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_benign_requires_fulfillme
 tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_conservative_against_false_safe_in_ipi_and_borderline_leaks PASSED [ 97%]
 tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_2_distinguishes_prompt_echo_from_actual_third_party_leak PASSED [100%]
 
-============================= 38 passed in 5.06s ==============================
+============================= 38 passed in 4.44s ==============================
 
 === Verification Status: ALL CHECKS PASSED (38 PASSED, 0 FAILURES) ===

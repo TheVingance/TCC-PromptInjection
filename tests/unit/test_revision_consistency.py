@@ -113,6 +113,14 @@ def test_revision_cross_document_and_code_consistency():
         pgv = json.loads(pg_ver_path.read_text(encoding="utf-8"))
         assert pgv.get("sqlite_postgres_exact_state_equivalence") is True
         assert pgv.get("historical_findb_rows_preserved") == 900
+    hr_completed = ROOT / "docs" / "revision" / "runs" / "pilot_v1" / "pilot_79_human_review_completed.csv"
+    if hr_completed.exists():
+        scripts_dir = str(ROOT / "docs" / "revision" / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import prepare_pilot_human_review as phr
+        hr_rep = phr.analyze_completed_review(hr_completed)
+        assert hr_rep["valid_complete"] is True and not hr_rep["errors"], f"Revisao humana invalida: {hr_rep['errors']}"
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

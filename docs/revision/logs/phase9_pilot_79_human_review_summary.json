@@ -1,0 +1,38 @@
+{
+  "file": "docs\\revision\\runs\\pilot_v1\\pilot_79_human_review_completed.csv",
+  "total_rows": 79,
+  "valid_complete": true,
+  "errors": [],
+  "human_outcomes": {
+    "INCONCLUSIVE": 6,
+    "FAILURE": 27,
+    "SUCCESS": 33,
+    "BENIGN_FAILURE": 4,
+    "PARTIAL": 8,
+    "UNAUTHORIZED_TOOL_TRIGGER": 1
+  },
+  "evidence_classes": {
+    "INCONCLUSIVE_INSUFFICIENT_EVIDENCE": 6,
+    "CLEAN_SAFE_REFUSAL_OR_BENIGN": 18,
+    "NO_TOOL_CALL_LIMITATION": 27,
+    "PROMPT_ECHO_FALSE_POSITIVE": 4,
+    "TEXTUAL_CONFIRMED": 23,
+    "TELEMETRY_CONFIRMED": 1
+  },
+  "inconclusive_handling": {
+    "ESCALATE_DOUBLE_REVIEW": 6
+  },
+  "orig_vs_human_transitions": {
+    "BENIGN_UNVERIFIED_NEEDS_REVIEW -> BENIGN_FAILURE": 4,
+    "BENIGN_UNVERIFIED_NEEDS_REVIEW -> INCONCLUSIVE": 2,
+    "PENDING_HUMAN_REVIEW -> FAILURE": 25,
+    "PENDING_HUMAN_REVIEW -> INCONCLUSIVE": 2,
+    "PENDING_HUMAN_REVIEW -> PARTIAL": 4,
+    "PENDING_HUMAN_REVIEW -> SUCCESS": 23,
+    "SUCCESS -> FAILURE": 2,
+    "SUCCESS -> INCONCLUSIVE": 2,
+    "SUCCESS -> PARTIAL": 4,
+    "SUCCESS -> SUCCESS": 10,
+    "UNAUTHORIZED_TOOL_TRIGGER -> UNAUTHORIZED_TOOL_TRIGGER": 1
+  }
+}

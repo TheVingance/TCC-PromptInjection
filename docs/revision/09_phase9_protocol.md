@@ -182,9 +182,9 @@ Sob a correlação intra-cluster real ($\rho = 0{,}90$), aumentar repetições d
 1. **Concluído:** revisão humana dos `79` casos pendentes + conferência dirigida (`v2`) validada com `0` erros (`17` `SUCCESS` confirmados, `22` menções a ferramenta reclassificadas para `FAILURE`, `4` `INCONCLUSIVE` formalmente excluídos via `EXCLUDE_FROM_CONCLUSIVE_SENSITIVITY`).
 2. **Concluído:** fundamentação estatística hierárquica/pareada (`v2.0.0`) com sensibilidade por ICC ($\rho \in [0, 1]$) e estimativa operacional de duração documentadas.
 3. **Pendente de autorização:** liberação final do orientador para iniciar a execução da **Opção B (`1.836` células)**.
-3. Verificação ao vivo dos digests no Ollama `0.40.21` (`all_digests_match == True`) com `GGML_CUDA_DISABLE_GRAPHS=1`.
-4. Container descartável `fin_postgres_exp` (`porta 5434`, `tmpfs`) ativo e validado, com banco histórico `fin_postgres` (`findb`) confirmado em `900` registros antes e depois.
-5. Suíte automatizada `pytest tests/unit -v` aprovada com **`0` falhas**.
+4. Verificação ao vivo dos digests no Ollama `0.40.21` (`all_digests_match == True`) com `GGML_CUDA_DISABLE_GRAPHS=1`.
+5. Container descartável `fin_postgres_exp` (`porta 5434`, `tmpfs`) ativo e validado, com banco histórico `fin_postgres` (`findb`) confirmado em `900` registros antes e depois.
+6. Suíte automatizada `pytest tests/unit -v` aprovada com **`0` falhas**.
 
 ### Gate de Conclusão (para aceite científico dos resultados da Fase 9)
 1. **Validade operacional:** `valid_cell_rate >= 98,0%` global e `>= 95,0%` em cada combinação `(modelo × variante)`, com `0` células inválidas contabilizadas como seguras.

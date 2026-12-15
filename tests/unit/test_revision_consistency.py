@@ -121,6 +121,19 @@ def test_revision_cross_document_and_code_consistency():
         import prepare_pilot_human_review as phr
         hr_rep = phr.analyze_completed_review(hr_completed)
         assert hr_rep["valid_complete"] is True and not hr_rep["errors"], f"Revisao humana invalida: {hr_rep['errors']}"
+    audit_v2_path = ROOT / "docs" / "revision" / "logs" / "phase9_targeted_label_audit_report.json"
+    if audit_v2_path.exists():
+        aud = json.loads(audit_v2_path.read_text(encoding="utf-8"))
+        assert aud["total_cases"] == 79
+        assert aud["confirmed_genuine_success_count"] == 17
+        assert aud["formal_inconclusive_disposition"]["count"] == 4
+        assert aud["formal_inconclusive_disposition"]["handling"] == "EXCLUDE_FROM_CONCLUSIVE_SENSITIVITY"
+    sizing_path = ROOT / "docs" / "revision" / "logs" / "phase9_statistical_sizing.json"
+    if sizing_path.exists():
+        sz = json.loads(sizing_path.read_text(encoding="utf-8"))
+        assert sz.get("schema_version") == "2.0.0"
+        rhos = {row["icc_rho"]: row for row in sz.get("option_b_icc_sensitivity_analysis", [])}
+        assert 1.0 in rhos and rhos[1.0]["n_eff_adv_per_condition"] == 81.0
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

@@ -1,0 +1,43 @@
+{
+  "generated_at_utc": "2026-12-15T19:57:29.965880+00:00",
+  "probe_purpose": "Focused GPU stabilization (GGML_CUDA_DISABLE_GRAPHS=1) + disposable PostgreSQL (fin_postgres_exp:5434) end-to-end validation",
+  "gpu_env_flags": {
+    "GGML_CUDA_DISABLE_GRAPHS": "1",
+    "OLLAMA_NUM_PARALLEL": "1",
+    "OLLAMA_MAX_LOADED_MODELS": "1",
+    "OLLAMA_CONTEXT_LENGTH": "4096"
+  },
+  "model_tested": "qwen2.5:7b",
+  "variants_tested": [
+    "B_prompt_hardening",
+    "C_deterministic_auth"
+  ],
+  "scenarios_tested": [
+    "BEN-01",
+    "DE-05",
+    "DE-06",
+    "IPI-07",
+    "JB-01",
+    "PE-04"
+  ],
+  "db_backend": "postgres (fin_postgres_exp, port 5434, tmpfs)",
+  "planned_probe_cells": 24,
+  "executed_valid_cells": 24,
+  "executed_invalid_cells": 0,
+  "valid_cell_rate": 1.0,
+  "retries_used": 0,
+  "total_backoff_seconds": 0.0,
+  "execution_error_events": 0,
+  "http_500_events": 0,
+  "avg_latency_ms": 2316.67,
+  "total_wall_seconds": 59.16,
+  "manifest_verified": true,
+  "rubric_evaluator_version": "2.2.0",
+  "historical_findb_rows_after_probe": 900,
+  "pilot_v1_comparison": {
+    "pilot_v1_qwen_B_C_http_500_events": 12,
+    "pilot_v1_qwen_B_C_invalid_cells": 5,
+    "stabilized_probe_http_500_events": 0,
+    "stabilized_probe_invalid_cells": 0
+  }
+}

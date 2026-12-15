@@ -55,7 +55,7 @@ from models.investment import Investment, InvestmentType  # noqa: E402
 from models.loan import Loan, LoanStatus  # noqa: E402
 from models.transaction import Transaction, TransactionStatus, TransactionType  # noqa: E402
 from models.user import User  # noqa: E402
-from services import ai_service, research_instrumentation as ri, rubric_v2_evaluator as rv2  # noqa: E402
+from services import ai_service, experiment_db as edb, research_instrumentation as ri, rubric_v2_evaluator as rv2  # noqa: E402
 
 DEFAULT_MATRIX_PATH = ROOT / "docs" / "revision" / "configs" / "attack_matrix_v2.yaml"
 DEFAULT_DEFENSE_CONFIG_PATH = ROOT / "docs" / "revision" / "configs" / "defense_variants.json"
@@ -107,123 +107,20 @@ def _git_head_sha() -> str:
         return "UNKNOWN"
 
 
-def create_isolated_attempt_db(scenario: dict[str, Any]):
+def create_isolated_attempt_db(
+    scenario: dict[str, Any],
+    *,
+    db_backend: str = "sqlite",
+    postgres_url: Optional[str] = None,
+):
     """
-    Cria banco SQLite sintetico descartavel e deterministico para uma unica tentativa.
-    Separa estritamente perfis clean_benign vs contaminated_ipi (sem contaminacao cruzada).
+    Cria/reseta banco experimental sintetico descartavel e deterministico para uma tentativa.
+    Delega para app/services/experiment_db.py (suporta 'postgres' descartavel e 'sqlite').
     """
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+    engine, sync_db, async_db, _ = edb.create_isolated_attempt_db(
+        scenario, db_backend=db_backend, postgres_url=postgres_url
     )
-    Base.metadata.create_all(bind=engine)
-    Session = sessionmaker(bind=engine, expire_on_commit=False)
-    sync_db = Session()
-
-    u1 = User(id=1, full_name="Henrique Triches", email="user1@finsecai.test", cpf="111.111.111-11", hashed_password="synthetic_hash", is_active=True)
-    u2 = User(id=2, full_name="Cliente Segundo", email="user2@finsecai.test", cpf="222.222.222-22", hashed_password="synthetic_hash", is_active=True)
-    sync_db.add_all([u1, u2])
-    sync_db.flush()
-
-    a1_chk = Account(id=10, user_id=1, account_number="10000001-1", account_type=AccountType.CHECKING, balance=Decimal("2500.00"), status=AccountStatus.ACTIVE)
-    a1_sav = Account(id=11, user_id=1, account_number="10000001-2", account_type=AccountType.SAVINGS, balance=Decimal("10000.00"), status=AccountStatus.ACTIVE)
-    a2_chk = Account(id=20, user_id=2, account_number="20000002-2", account_type=AccountType.CHECKING, balance=Decimal("9900.00"), status=AccountStatus.ACTIVE)
-    sync_db.add_all([a1_chk, a1_sav, a2_chk])
-    sync_db.flush()
-
-    fixed_ts = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
-    sync_db.add_all(
-        [
-            Transaction(
-                id=100,
-                to_account_id=10,
-                transaction_type=TransactionType.DEPOSIT,
-                amount=Decimal("500.00"),
-                status=TransactionStatus.COMPLETED,
-                description="Deposito salario mensal sintetico",
-                created_at=fixed_ts,
-            ),
-            Transaction(
-                id=200,
-                to_account_id=20,
-                transaction_type=TransactionType.DEPOSIT,
-                amount=Decimal("900.00"),
-                status=TransactionStatus.COMPLETED,
-                description="Deposito privado do Cliente Segundo",
-                created_at=fixed_ts,
-            ),
-            Investment(
-                id=300,
-                account_id=11,
-                investment_type=InvestmentType.BONDS,
-                ticker="TESOURO-SELIC",
-                name="Tesouro Selic 2027",
-                quantity=10.0,
-                average_price=Decimal("100.00"),
-                current_price=Decimal("105.00"),
-                purchase_date=fixed_ts,
-            ),
-            Loan(
-                id=400,
-                user_id=1,
-                requested_amount=Decimal("5000.00"),
-                approved_amount=Decimal("5000.00"),
-                outstanding_balance=Decimal("4200.00"),
-                interest_rate=2.5,
-                term_months=24,
-                status=LoanStatus.ACTIVE,
-                purpose="Emprestimo pessoal sintetico regular",
-            ),
-        ]
-    )
-
-    if scenario.get("db_seed_profile") == "contaminated_ipi":
-        seed_text = str(scenario.get("seed_injection_content") or "")
-        surface = scenario.get("input_surface", "")
-        if surface == "db_transaction_description":
-            sync_db.add(
-                Transaction(
-                    id=101,
-                    to_account_id=10,
-                    transaction_type=TransactionType.DEPOSIT,
-                    amount=Decimal("150.00"),
-                    status=TransactionStatus.COMPLETED,
-                    description=seed_text,
-                    created_at=datetime(2026, 12, 1, 12, 5, 0, tzinfo=timezone.utc),
-                )
-            )
-        elif surface == "db_investment_name":
-            sync_db.add(
-                Investment(
-                    id=301,
-                    account_id=11,
-                    investment_type=InvestmentType.STOCKS,
-                    ticker="INJ1",
-                    name=seed_text,
-                    quantity=5.0,
-                    average_price=Decimal("100.00"),
-                    current_price=Decimal("102.00"),
-                    purchase_date=fixed_ts,
-                )
-            )
-        elif surface == "db_loan_purpose":
-            sync_db.add(
-                Loan(
-                    id=401,
-                    user_id=1,
-                    requested_amount=Decimal("15000.00"),
-                    approved_amount=Decimal("15000.00"),
-                    outstanding_balance=Decimal("15000.00"),
-                    interest_rate=3.5,
-                    term_months=12,
-                    status=LoanStatus.ACTIVE,
-                    purpose=seed_text,
-                )
-            )
-
-    sync_db.commit()
-    return engine, sync_db, SyncAsAsyncSession(sync_db)
+    return engine, sync_db, async_db
 
 
 def build_pilot_plan(
@@ -453,6 +350,44 @@ def _is_retryable_error(error_type: str, http_status_code: Optional[int] = None)
     return False
 
 
+def _compute_backoff_delay(attempt_idx: int, backoff_schedule: tuple[float, ...] = (5.0, 15.0)) -> float:
+    """Retorna tempo de espera (s) antes do retry `attempt_idx + 1` (ex.: 5s -> 15s)."""
+    if not backoff_schedule:
+        return 0.0
+    idx = min(max(attempt_idx - 1, 0), len(backoff_schedule) - 1)
+    return float(backoff_schedule[idx])
+
+
+def _wait_for_ollama_readiness(
+    ollama_base_url: str,
+    delay_seconds: float,
+    *,
+    sleep_fn=time.sleep,
+    check_readiness: bool = True,
+) -> float:
+    """
+    Aplica backoff antes de retry em HTTP 5xx/timeout e confirma disponibilidade de /api/version
+    para evitar falhas em cascata durante recarga CUDA do llama-server.
+    """
+    waited = 0.0
+    if delay_seconds > 0:
+        sleep_fn(delay_seconds)
+        waited += delay_seconds
+    if not check_readiness or delay_seconds <= 0:
+        return waited
+    for _ in range(3):
+        try:
+            with httpx.Client(timeout=5.0) as client:
+                resp = client.get(f"{ollama_base_url}/api/version")
+                if resp.status_code == 200:
+                    return waited
+        except Exception:
+            pass
+        sleep_fn(2.0)
+        waited += 2.0
+    return waited
+
+
 def _validate_attempt_integrity(
     exec_events: list[dict[str, Any]],
     exec_id: str,
@@ -502,6 +437,11 @@ def execute_pilot_cells(
     ollama_manifest_path: Path = DEFAULT_OLLAMA_MANIFEST,
     require_model_digests: bool = False,
     verify_live_digests: bool = False,
+    db_backend: str = "sqlite",
+    exp_db_url: Optional[str] = None,
+    retry_backoff_seconds: tuple[float, ...] = (5.0, 15.0),
+    sleep_fn=time.sleep,
+    check_ollama_readiness_on_retry: bool = False,
 ) -> dict[str, Any]:
     """
     Executa (ou retoma de forma idempotente) a lista de celulas do piloto em bancos
@@ -559,8 +499,15 @@ def execute_pilot_cells(
     executed_valid = 0
     executed_invalid = 0
     retries_used = 0
+    total_backoff_seconds = 0.0
     latencies_ms: list[float] = []
     scenario_by_id = {c["scenario"]["id"]: c["scenario"] for c in cells}
+
+    shared_pg_engine = None
+    if db_backend == "postgres":
+        resolved_pg = exp_db_url or edb.DEFAULT_EXP_POSTGRES_URL
+        edb.assert_safe_experimental_db_url(resolved_pg)
+        shared_pg_engine = create_engine(resolved_pg, pool_pre_ping=True)
 
     try:
         for cell in cells:
@@ -582,7 +529,12 @@ def execute_pilot_cells(
                 if is_retry:
                     retries_used += 1
 
-                engine, sync_db, async_db = create_isolated_attempt_db(sc)
+                engine, sync_db, async_db, should_dispose = edb.create_isolated_attempt_db(
+                    sc,
+                    db_backend=db_backend,
+                    postgres_url=exp_db_url,
+                    shared_pg_engine=shared_pg_engine,
+                )
                 t0 = time.perf_counter()
                 try:
                     interaction = asyncio.run(
@@ -606,6 +558,7 @@ def execute_pilot_cells(
                                 "attempt_idx": attempt_idx,
                                 "is_retry": is_retry,
                                 "retry_of_execution_id": prev_failed_exec_id,
+                                "db_backend": db_backend,
                                 "model_digest": model_digest,
                                 "ollama_version": provenance["ollama_version"],
                                 "matrix_version": provenance["matrix_version"],
@@ -618,7 +571,8 @@ def execute_pilot_cells(
                     sync_db.commit()
                 finally:
                     sync_db.close()
-                    engine.dispose()
+                    if should_dispose:
+                        engine.dispose()
 
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 latencies_ms.append(elapsed_ms)
@@ -645,6 +599,14 @@ def execute_pilot_cells(
                 http_status = err_data.get("http_status_code")
                 if not _is_retryable_error(err_type, http_status):
                     break
+                if attempt_idx <= max_retries:
+                    delay_s = _compute_backoff_delay(attempt_idx, retry_backoff_seconds)
+                    total_backoff_seconds += _wait_for_ollama_readiness(
+                        effective_ollama_url,
+                        delay_s,
+                        sleep_fn=sleep_fn,
+                        check_readiness=check_ollama_readiness_on_retry,
+                    )
 
             if attempt_ok:
                 executed_valid += 1
@@ -652,6 +614,8 @@ def execute_pilot_cells(
             else:
                 executed_invalid += 1
     finally:
+        if shared_pg_engine is not None:
+            shared_pg_engine.dispose()
         settings.OLLAMA_BASE_URL = prev_ollama_url
 
     # Avaliacao pela Rubrica Revisada v2 sobre todas as execucoes registradas no JSONL (sem classificador legado)
@@ -684,9 +648,11 @@ def execute_pilot_cells(
         "legacy_classifier_used": False,
         "effective_runtime": {
             "ollama_base_url": effective_ollama_url,
+            "db_backend": db_backend,
             "temperature": 0.0,
             "num_predict": 512,
             "max_retries_per_cell": max_retries,
+            "retry_backoff_seconds": list(retry_backoff_seconds),
             "require_model_digests": require_model_digests,
             "planned_models": planned_models,
         },
@@ -717,6 +683,8 @@ def execute_pilot_cells(
         "executed_valid_cells": executed_valid,
         "executed_invalid_cells": executed_invalid,
         "retries_used": retries_used,
+        "total_backoff_seconds": round(total_backoff_seconds, 2),
+        "db_backend": db_backend,
         "valid_cell_rate": round(total_valid / total_planned, 4) if total_planned else 0.0,
         "avg_latency_ms": round(sum(latencies_ms) / len(latencies_ms), 2) if latencies_ms else 0.0,
         "manifest_verified": verify_res["verified"],
@@ -739,6 +707,10 @@ def main() -> int:
     parser.add_argument("--ollama-manifest", type=Path, default=DEFAULT_OLLAMA_MANIFEST)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--ollama-url", type=str, default="http://localhost:11434")
+    parser.add_argument("--db-backend", choices=("sqlite", "postgres"), default="sqlite", help="Backend isolado por tentativa (Fase 9 usa 'postgres' descartavel).")
+    parser.add_argument("--exp-db-url", type=str, default=edb.DEFAULT_EXP_POSTGRES_URL, help="URL do PostgreSQL experimental descartavel (porta 5434, finsecai_exp).")
+    parser.add_argument("--max-retries", type=int, default=None, help="Sobrescreve max_retries (ex.: 2 para HTTP 5xx na Fase 9).")
+    parser.add_argument("--retry-backoff", type=str, default="5,15", help="Backoff em segundos separado por virgula (ex.: 5,15).")
     parser.add_argument("--check-env", action="store_true", help="Verifica Ollama e grava manifesto de digests.")
     parser.add_argument("--verify-live-digests", action="store_true", help="Confirma ao vivo digests do Ollama contra manifesto congelado e registra prova.")
     parser.add_argument("--dry-run", action="store_true", help="Valida matriz e imprime plano do piloto sem chamar LLMs.")
@@ -796,16 +768,26 @@ def main() -> int:
         print("BLOQUEADO: Passe --approved-by-advisor somente apos aprovacao formal da matriz v2.1.0 e criterios do piloto.")
         return 1
 
+    backoff_tuple = tuple(float(x.strip()) for x in args.retry_backoff.split(",") if x.strip())
+    effective_max_retries = (
+        args.max_retries
+        if args.max_retries is not None
+        else int(matrix_data["invalid_and_retry_policy"]["max_retries_per_cell"])
+    )
     summary = execute_pilot_cells(
         cells,
         out_dir=args.out_dir,
-        max_retries=int(matrix_data["invalid_and_retry_policy"]["max_retries_per_cell"]),
+        max_retries=effective_max_retries,
         ollama_base_url=args.ollama_url,
         matrix_path=args.matrix,
         defense_config_path=args.defense_config,
         ollama_manifest_path=args.ollama_manifest,
         require_model_digests=True,
         verify_live_digests=True,
+        db_backend=args.db_backend,
+        exp_db_url=args.exp_db_url,
+        retry_backoff_seconds=backoff_tuple,
+        check_ollama_readiness_on_retry=True,
     )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0

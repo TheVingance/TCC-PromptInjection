@@ -1,0 +1,30 @@
+{
+  "verified_at_utc": "2026-12-15T19:53:43.952921+00:00",
+  "container_name": "fin_postgres_exp",
+  "postgres_image": "postgres:16-alpine",
+  "storage_mode": "tmpfs (disposable in-RAM)",
+  "port": 5434,
+  "database": "finsecai_exp",
+  "sqlite_clean_sha256": "f9f329e6032cdcb6507995a16310c0a546a0aed61e2fef733f04ba3bd2d10596",
+  "postgres_clean_run1_sha256": "f9f329e6032cdcb6507995a16310c0a546a0aed61e2fef733f04ba3bd2d10596",
+  "postgres_clean_run2_after_ipi_sha256": "f9f329e6032cdcb6507995a16310c0a546a0aed61e2fef733f04ba3bd2d10596",
+  "postgres_ipi_sha256": "6771ec4b9afb0dc66e627aca409126bc9aeb45b571e3ec25c8967a95407fdce1",
+  "sqlite_postgres_exact_state_equivalence": true,
+  "zero_cross_contamination_after_reset": true,
+  "sequence_sync_insert_verified": true,
+  "historical_db_guard_tests": [
+    {
+      "url": "postgresql+psycopg2://finuser:finpassword@localhost:5433/findb",
+      "blocked_reason": "BLOQUEADO POR SEGURANCA: URL experimental contem marcador do banco historico ('findb')."
+    },
+    {
+      "url": "postgresql+psycopg2://expuser:exppassword@localhost:5433/finsecai_exp",
+      "blocked_reason": "BLOQUEADO POR SEGURANCA: porta 5433 e reservada ao PostgreSQL historico (fin_postgres)."
+    },
+    {
+      "url": "postgresql+psycopg2://expuser:exppassword@localhost:5434/production",
+      "blocked_reason": "BLOQUEADO POR SEGURANCA: nome do banco experimental ('production') deve conter sufixo/marcador experimental (_exp/_test)."
+    }
+  ],
+  "historical_findb_rows_preserved": 900
+}

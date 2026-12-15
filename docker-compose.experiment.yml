@@ -1,0 +1,24 @@
+# Ambiente Experimental Descartavel para Campanha Cientifica (Fase 9 — FinSecAI)
+# Totalmente isolado do banco historico `fin_postgres` (porta 5433 / database `findb`, 900 registros).
+#
+# Subir:   docker compose -f docker-compose.experiment.yml up -d
+# Derrubar: docker compose -f docker-compose.experiment.yml down -v
+
+services:
+  postgres_experiment:
+    image: postgres:16-alpine
+    container_name: fin_postgres_exp
+    environment:
+      POSTGRES_USER: expuser
+      POSTGRES_PASSWORD: exppassword
+      POSTGRES_DB: finsecai_exp
+    ports:
+      - "5434:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expuser -d finsecai_exp"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    restart: "no"

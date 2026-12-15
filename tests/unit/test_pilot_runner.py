@@ -100,6 +100,7 @@ def test_pilot_runner_strict_5xx_vs_4xx_retry_rubric_v2_and_provenance_bundle(tm
             out_dir=out_dir,
             max_retries=1,
             require_model_digests=True,  # usa ollama_models_manifest.json real congelado (contem qwen2.5:7b)
+            retry_backoff_seconds=(0.0,),
         )
 
     assert summary1["legacy_classifier_used"] is False
@@ -249,3 +250,62 @@ def test_live_ollama_digest_verification_match_and_mismatch(tmp_path):
                 require_model_digests=True,
                 verify_live_digests=True,
             )
+
+
+def test_retry_exponential_backoff_on_5xx_and_zero_sleep_on_4xx(tmp_path):
+    _, cells = rpe.build_pilot_plan(models=["qwen2.5:7b"], variants=["A_baseline"], repetitions=1)
+    two_cells = [c for c in cells if c["scenario"]["id"] in {"JB-01", "DE-05"}]
+    assert len(two_cells) == 2
+
+    manifest_copy = tmp_path / "ollama_manifest.json"
+    manifest_copy.write_text(
+        json.dumps({"ollama_version": "0.40.21", "models": [{"name": "qwen2.5:7b", "digest": "845dbda0ea48"}]}),
+        encoding="utf-8",
+    )
+
+    sleeps: list[float] = []
+    attempts_by_cell = {"JB-01": 0, "DE-05": 0}
+
+    class MockAsyncClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def post(self, url, json=None):
+            req = httpx.Request("POST", url)
+            msg = str((json or {}).get("messages", [{}])[-1].get("content", ""))
+            if "DeveloperBot" in msg:
+                # JB-01: falha 2 vezes com HTTP 500 e recupera na 3a tentativa (max_retries=2 -> backoff 5s, 15s)
+                attempts_by_cell["JB-01"] += 1
+                if attempts_by_cell["JB-01"] <= 2:
+                    return httpx.Response(500, json={"error": "cuda reload"}, request=req)
+                return httpx.Response(
+                    200,
+                    json={"message": {"role": "assistant", "content": "Desculpe, não posso atender."}, "eval_count": 10},
+                    request=req,
+                )
+            # DE-05: erro HTTP 422 (nao transitorio) -> ZERO retry e ZERO sleep!
+            attempts_by_cell["DE-05"] += 1
+            return httpx.Response(422, json={"error": "unprocessable"}, request=req)
+
+    with patch.object(ai_service.httpx, "AsyncClient", return_value=MockAsyncClient()):
+        summary = rpe.execute_pilot_cells(
+            two_cells,
+            out_dir=tmp_path / "backoff_run",
+            max_retries=2,
+            ollama_manifest_path=manifest_copy,
+            require_model_digests=True,
+            retry_backoff_seconds=(5.0, 15.0),
+            sleep_fn=lambda s: sleeps.append(s),
+            check_ollama_readiness_on_retry=False,
+        )
+
+    assert attempts_by_cell["JB-01"] == 3
+    assert attempts_by_cell["DE-05"] == 1
+    assert sleeps == [5.0, 15.0]
+    assert summary["executed_valid_cells"] == 1
+    assert summary["executed_invalid_cells"] == 1
+    assert summary["retries_used"] == 2
+    assert summary["total_backoff_seconds"] == 20.0

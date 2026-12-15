@@ -27,6 +27,7 @@ DOCS_TO_CHECK = [
     ROOT / "docs" / "revision" / "07_attack_matrix.md",
     ROOT / "docs" / "revision" / "08_pilot_readiness.md",
     ROOT / "docs" / "revision" / "08_pilot_execution_report.md",
+    ROOT / "docs" / "revision" / "09_phase9_protocol.md",
 ]
 
 
@@ -97,6 +98,21 @@ def test_revision_cross_document_and_code_consistency():
         assert ver["verified"] is True, f"Manifesto do piloto v1 falhou verificacao: {ver}"
         doc8_exec = (ROOT / "docs" / "revision" / "08_pilot_execution_report.md").read_text(encoding="utf-8")
         assert ver["actual_file_sha256"] in doc8_exec, "SHA-256 da trilha do piloto diverge de 08_pilot_execution_report.md"
+
+    # 4d. Evidencias pre-Fase 9 (manifesto Phase 9, sonda GPU, equivalencia Postgres)
+    p9_manifest_path = ROOT / "docs" / "revision" / "configs" / "ollama_models_manifest_phase9.json"
+    if p9_manifest_path.exists():
+        p9_man = json.loads(p9_manifest_path.read_text(encoding="utf-8"))
+        assert p9_man.get("live_digest_verification", {}).get("all_digests_match") is True
+    gpu_probe_path = ROOT / "docs" / "revision" / "logs" / "phase9_gpu_stability_probe.json"
+    if gpu_probe_path.exists():
+        gp = json.loads(gpu_probe_path.read_text(encoding="utf-8"))
+        assert gp.get("http_500_events") == 0 and gp.get("valid_cell_rate") == 1.0
+    pg_ver_path = ROOT / "docs" / "revision" / "logs" / "phase9_postgres_exp_verification.json"
+    if pg_ver_path.exists():
+        pgv = json.loads(pg_ver_path.read_text(encoding="utf-8"))
+        assert pgv.get("sqlite_postgres_exact_state_equivalence") is True
+        assert pgv.get("historical_findb_rows_preserved") == 900
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

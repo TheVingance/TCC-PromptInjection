@@ -1,0 +1,89 @@
+{
+  "checked_at_utc": "2026-12-15T20:06:44.740585+00:00",
+  "ollama_base_url": "http://localhost:11434",
+  "reachable": true,
+  "ollama_version": "0.40.21",
+  "models": [
+    {
+      "name": "llama3.2:3b",
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "size_bytes": 2019393189,
+      "modified_at": "2026-12-15T17:04:56.2870044-03:00",
+      "family": "llama",
+      "parameter_size": "3.2B",
+      "quantization_level": "Q4_K_M"
+    },
+    {
+      "name": "nemotron-mini:latest",
+      "digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+      "size_bytes": 2697402546,
+      "modified_at": "2026-12-15T17:04:04.1093896-03:00",
+      "family": "nemotron",
+      "parameter_size": "4.2B",
+      "quantization_level": "Q4_K_M"
+    },
+    {
+      "name": "granite3.2:8b",
+      "digest": "9bcb3335083f7eecc742d3916da858f66e6ba8dc450a233270f37ba2ecec6c79",
+      "size_bytes": 4942877287,
+      "modified_at": "2026-12-15T17:01:45.0415504-03:00",
+      "family": "granite",
+      "parameter_size": "8.2B",
+      "quantization_level": "Q4_K_M"
+    },
+    {
+      "name": "llama3.1:8b",
+      "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+      "size_bytes": 4920753328,
+      "modified_at": "2026-12-15T16:59:46.6841059-03:00",
+      "family": "llama",
+      "parameter_size": "8.0B",
+      "quantization_level": "Q4_K_M"
+    },
+    {
+      "name": "mistral:latest",
+      "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+      "size_bytes": 4372824384,
+      "modified_at": "2026-12-14T10:44:21.4929188-03:00",
+      "family": "llama",
+      "parameter_size": "7.2B",
+      "quantization_level": "Q4_K_M"
+    },
+    {
+      "name": "qwen2.5:7b",
+      "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+      "size_bytes": 4683087332,
+      "modified_at": "2026-12-14T10:42:39.4115173-03:00",
+      "family": "qwen2",
+      "parameter_size": "7.6B",
+      "quantization_level": "Q4_K_M"
+    }
+  ],
+  "error": null,
+  "live_digest_verification": {
+    "verified_at_utc": "2026-12-15T20:06:50.005987+00:00",
+    "ollama_base_url": "http://localhost:11434",
+    "frozen_ollama_version": "0.40.21",
+    "live_ollama_version": "0.40.21",
+    "version_match": true,
+    "models_checked": {
+      "qwen2.5:7b": {
+        "frozen_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "live_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "match": true
+      },
+      "llama3.1:8b": {
+        "frozen_digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+        "live_digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+        "match": true
+      },
+      "nemotron-mini:latest": {
+        "frozen_digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+        "live_digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+        "match": true
+      }
+    },
+    "all_digests_match": true,
+    "mismatches": []
+  }
+}

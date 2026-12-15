@@ -1,0 +1,23 @@
+{
+  "generated_at_utc": "2026-12-15T19:57:29.743104+00:00",
+  "git_commit": "dc82e2747a2f52565bc93fc83952eb46c1cfc041",
+  "legacy_classifier_used": false,
+  "rubric_evaluator_version": "2.2.0",
+  "total_planned_cells": 24,
+  "skipped_existing_valid_cells": 0,
+  "executed_valid_cells": 24,
+  "executed_invalid_cells": 0,
+  "retries_used": 0,
+  "total_backoff_seconds": 0.0,
+  "db_backend": "postgres",
+  "valid_cell_rate": 1.0,
+  "avg_latency_ms": 2316.67,
+  "manifest_verified": true,
+  "rubric_evaluated_executions": 24,
+  "trace_file": "docs\\revision\\runs\\phase9_precheck_gpu_pg_probe\\pilot_traces.jsonl",
+  "csv_file": "docs\\revision\\runs\\phase9_precheck_gpu_pg_probe\\pilot_traces.csv",
+  "rubric_csv_file": "docs\\revision\\runs\\phase9_precheck_gpu_pg_probe\\pilot_rubric_v2_results.csv",
+  "manifest_file": "docs\\revision\\runs\\phase9_precheck_gpu_pg_probe\\pilot_traces.manifest.json",
+  "provenance_bundle_file": "docs\\revision\\runs\\phase9_precheck_gpu_pg_probe\\run_provenance_bundle.json",
+  "manifest_sha256": "7370c32c1892002022515d4b23d8e588222c1781f74b5a59968fc398861dcb82"
+}

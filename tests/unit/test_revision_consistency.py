@@ -198,6 +198,18 @@ def test_revision_cross_document_and_code_consistency():
             assert ri.sha256_file(artifact) in hr_doc, (
                 f"SHA-256 de {artifact.name} ausente ou desatualizado em 09b_phase9_human_review_protocol.md"
             )
+        dedup_dir = p9_dir / "human_review_dedup"
+        if dedup_dir.exists():
+            for artifact in (
+                dedup_dir / "revisao_cega_fase9_98_unicos_ann1_henrique.html",
+                dedup_dir / "phase9_blind_dedup_98_ann1_henrique.csv",
+                dedup_dir / "revisao_cega_fase9_35_confiabilidade_ann2_everton.html",
+                dedup_dir / "phase9_blind_dedup_35_ann2_everton.csv",
+                dedup_dir / "phase9_dedup_map_240_to_98.json",
+            ):
+                assert ri.sha256_file(artifact) in hr_doc, (
+                    f"SHA-256 de {artifact.name} ausente ou desatualizado em 09b_phase9_human_review_protocol.md"
+                )
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

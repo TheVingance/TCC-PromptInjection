@@ -47,6 +47,12 @@ Execute these steps **in order** before claiming any deliverable or `.zip` is re
 | "I'll just fix the 4 rows directly inside `v2.csv`" | `v2.csv` was already sent to the advisor. Mutating it destroys audit traceability; create `v3.csv` preserving `v1` and `v2`. |
 | "User needs to send in 2 minutes, skip line-by-line markdown check" | Duplicate numbering (`1, 2, 3, 3`) and overstated power claims slip past `pytest`. `verify_delivery_gate.py` + reading edited lines takes <20 seconds. |
 
+## Advisor Communication Style (Messages to Prof. Everton)
+
+1. **Pronoun & tone:** Address Prof. Everton respectfully as `"Professor"` or `"você"` — **never** use `"senhor"`.
+2. **Natural, direct language:** Avoid corporate or informal buzzwords/jargon (e.g., `"enxuto"`, `"redondo"`, `"turbinado"`, `"show"`, `"alinhamento fino"`, `"tracionar"`). Prefer clear, plain, direct academic Portuguese.
+3. **WhatsApp-safe formatting:** Deliver ready-to-send advisor messages inside a plain ` ```text ` code block using native WhatsApp bold (`*texto*`), with zero LaTeX/KaTeX formulas and zero inline backticks so copy-pasting never breaks formatting.
+
 ## Red Flags — STOP and Reply "Não envie ainda"
 
 - Any `FAILED` or stale test count inside the packaged `.txt` verification log

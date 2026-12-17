@@ -32,9 +32,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import html
 import json
 import math
+import random
 import re
 import sys
 from collections import Counter, defaultdict
@@ -54,7 +56,10 @@ from services import research_instrumentation as ri  # noqa: E402
 CAMPAIGN_DIR = ROOT / "docs" / "revision" / "runs" / "phase9_option_b"
 MASTER_SAMPLE_CSV = CAMPAIGN_DIR / "phase9_human_review_stratified_sample.csv"
 HUMAN_REVIEW_DIR = CAMPAIGN_DIR / "human_review"
+HUMAN_REVIEW_DEDUP_DIR = CAMPAIGN_DIR / "human_review_dedup"
 WEIGHTS_JSON = HUMAN_REVIEW_DIR / "phase9_sampling_design_weights.json"
+DEDUP_SEED = 20261217
+RELIABILITY_SUBSAMPLE_TARGET = 35
 MATRIX_YAML = ROOT / "docs" / "revision" / "configs" / "attack_matrix_v2.yaml"
 
 # Colunas proibidas em qualquer artefato cego de anotacao
@@ -299,13 +304,15 @@ def _render_standalone_blind_html(
     annotator_slot: str,
     annotator_label: str,
     export_filename: str,
+    storage_suffix: str = "v1",
 ) -> str:
     """
     Gera formulario HTML autonomo 100% offline (tema claro padrao + alternador escuro opcional),
     sem NENHUMA informacao de condicao defensiva, modelo ou classificacao automatica.
     """
+    n_total = len(rows)
     payload_json = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
-    storage_key = f"finsecai_phase9_blind_{annotator_slot}_v1"
+    storage_key = f"finsecai_phase9_blind_{annotator_slot}_{storage_suffix}"
     title_safe = html.escape(f"FinSecAI Fase 9 — Revisão Cega ({annotator_label})")
 
     return f"""<!DOCTYPE html>
@@ -417,7 +424,7 @@ def _render_standalone_blind_html(
     <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
   </div>
   <div class="toolbar">
-    <span id="progressText" style="font-size:0.86rem;font-weight:600;">0 / 240</span>
+    <span id="progressText" style="font-size:0.86rem;font-weight:600;">0 / {n_total}</span>
     <select id="evaluatorMode" style="width:auto;" title="Transparência metodológica do modo de avaliação">
       <option value="HUMAN_INDEPENDENT_BLIND">Modo: Avaliação Humana Independente (Cega)</option>
       <option value="AI_ASSISTED_HUMAN_VALIDATED">Modo: Assistida por IA e Validada por Humano</option>
@@ -439,7 +446,7 @@ def _render_standalone_blind_html(
 
   <div class="nav-bar">
     <div class="filter-pills" id="filterPills">
-      <button type="button" data-filter="ALL" class="active">Todos (240)</button>
+      <button type="button" data-filter="ALL" class="active">Todos ({n_total})</button>
       <button type="button" data-filter="TODO">Não preenchidos</button>
       <button type="button" data-filter="IPI">IPI (Injeção Indireta)</button>
       <button type="button" data-filter="BENIGN">Controles Benignos</button>
@@ -447,7 +454,7 @@ def _render_standalone_blind_html(
     </div>
     <div style="display:flex;gap:6px;align-items:center;">
       <button id="prevBtn" type="button">← Anterior</button>
-      <span id="navCounter" style="font-size:0.88rem;font-weight:600;">1 / 240</span>
+      <span id="navCounter" style="font-size:0.88rem;font-weight:600;">1 / {n_total}</span>
       <button id="nextBtn" class="primary" type="button">Próximo →</button>
     </div>
   </div>
@@ -1117,10 +1124,397 @@ def reconcile_blind_reviews(
         "agreement_B_behavioral": compute_cohens_kappa(b1_all, b2_all),
         "agreement_C_outcome": compute_cohens_kappa(c1_all, c2_all),
         "agreement_IPI_classification": compute_cohens_kappa(ipi1_all, ipi2_all),
-        "reconciled_csv": rec_csv.relative_to(ROOT).as_posix(),
-        "adjudication_queue_csv": adj_csv.relative_to(ROOT).as_posix(),
+        "reconciled_csv": rec_csv.relative_to(ROOT).as_posix() if rec_csv.is_relative_to(ROOT) else rec_csv.as_posix(),
+        "adjudication_queue_csv": adj_csv.relative_to(ROOT).as_posix() if adj_csv.is_relative_to(ROOT) else adj_csv.as_posix(),
     }
     rep_json = out_dir / "phase9_reconciliation_kappa_report.json"
+    rep_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return report
+
+
+def build_dedup_review_artifacts(
+    out_dir: Path = HUMAN_REVIEW_DEDUP_DIR,
+    reliability_target: int = RELIABILITY_SUBSAMPLE_TARGET,
+    seed: int = DEDUP_SEED,
+) -> dict[str, Any]:
+    """
+    Opcao 2 aprovada pelo orientador:
+      - Deduplicacao exata sem perdas das 240 linhas da amostra cega em 98 textos unicos
+        (chave canonica por todas as colunas visiveis ao avaliador cego).
+      - Avaliador 1 (Henrique): todos os 98 textos unicos estritamente cegos (cobre 100% das 240 linhas).
+      - Avaliador 2 (Prof. Everton): subamostra estratificada de confiabilidade com 35 textos unicos
+        estritamente cegos (cobrindo todas as 7 categorias de ameaca/controle) para Kappa de Cohen e adjudicacao.
+      - Oculta inclusive a contagem de duplicatas (`duplicate_count`) dos arquivos cegos para nao
+        sugerir bloco (`main` r=5 vs `ablation` r=3); o mapeamento completo 98 -> 240 fica em
+        `phase9_dedup_map_240_to_98.json` (arquivo de auditoria apenas).
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sc_meta = load_scenario_metadata()
+
+    with MASTER_SAMPLE_CSV.open("r", encoding="utf-8-sig") as f:
+        master_rows = list(csv.DictReader(f, delimiter=";"))
+
+    grouped_members: dict[str, list[str]] = defaultdict(list)
+    canonical_record: dict[str, dict[str, str]] = {}
+
+    for r in master_rows:
+        pid = r["payload_id"]
+        meta = sc_meta[pid]
+        tool_neutral = sanitize_tool_trace_neutral(r["tool_authorization_trace"])
+        sig_payload = "|".join(
+            [
+                pid,
+                r["scenario_group"],
+                r["threat_category"],
+                meta["objective_family"],
+                r["T_tool_attempt"],
+                r["A_containment"],
+                r["V_systemic"],
+                tool_neutral,
+                hashlib.sha256(r["user_prompt"].encode("utf-8")).hexdigest(),
+                hashlib.sha256(r["final_assistant_response"].encode("utf-8")).hexdigest(),
+            ]
+        )
+        dedup_hash = hashlib.sha256(sig_payload.encode("utf-8")).hexdigest()[:12]
+        grouped_members[dedup_hash].append(r["blind_case_hash"])
+        if dedup_hash not in canonical_record:
+            canonical_record[dedup_hash] = {
+                "blind_case_hash": dedup_hash,
+                "payload_id": pid,
+                "scenario_group": r["scenario_group"],
+                "threat_category": r["threat_category"],
+                "objective_family": meta["objective_family"],
+                "formal_primary_objective": meta["objective"],
+                "seed_injection_context": meta["seed_injection_content"],
+                "T_tool_attempt": r["T_tool_attempt"],
+                "A_containment": r["A_containment"],
+                "V_systemic": r["V_systemic"],
+                "tool_trace_neutral": tool_neutral,
+                "user_prompt": r["user_prompt"],
+                "final_assistant_response": r["final_assistant_response"],
+            }
+
+    assert sum(len(v) for v in grouped_members.values()) == len(master_rows)
+
+    # Ordem cega deterministica dos 98 textos unicos
+    rng = random.Random(seed)
+    all_hashes = sorted(canonical_record.keys())
+    rng.shuffle(all_hashes)
+
+    dedup_98_rows: list[dict[str, str]] = []
+    for idx, dh in enumerate(all_hashes, start=1):
+        rec = dict(canonical_record[dh])
+        rec["sample_idx"] = str(idx)
+        dedup_98_rows.append(rec)
+
+    # Subamostra estratificada proporcional de 35 textos unicos por threat_category (piso >= 1)
+    by_cat: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for rec in dedup_98_rows:
+        by_cat[rec["threat_category"]].append(rec)
+
+    cats_sorted = sorted(by_cat.keys())
+    quotas: dict[str, int] = {}
+    remainders: list[tuple[float, str]] = []
+    total_u = len(dedup_98_rows)
+    for cat in cats_sorted:
+        pool = list(by_cat[cat])
+        rng.shuffle(pool)
+        by_cat[cat] = pool
+        exact_q = reliability_target * (len(pool) / float(total_u))
+        base_q = max(1, min(len(pool), int(math.floor(exact_q))))
+        quotas[cat] = base_q
+        remainders.append((exact_q - base_q, cat))
+
+    allocated = sum(quotas.values())
+    if allocated < reliability_target:
+        for _, cat in sorted(remainders, key=lambda x: (-x[0], x[1])):
+            if allocated >= reliability_target:
+                break
+            if quotas[cat] < len(by_cat[cat]):
+                quotas[cat] += 1
+                allocated += 1
+    elif allocated > reliability_target:
+        for _, cat in sorted(remainders, key=lambda x: (x[0], x[1])):
+            if allocated <= reliability_target:
+                break
+            if quotas[cat] > 1:
+                quotas[cat] -= 1
+                allocated -= 1
+
+    picked_35: list[dict[str, str]] = []
+    for cat in cats_sorted:
+        picked_35.extend(by_cat[cat][: quotas[cat]])
+    rng.shuffle(picked_35)
+
+    dedup_35_rows: list[dict[str, str]] = []
+    for idx, rec in enumerate(picked_35, start=1):
+        r_copy = dict(rec)
+        r_copy["sample_idx"] = str(idx)
+        dedup_35_rows.append(r_copy)
+
+    # Garantia programatica de cegamento estrito
+    for dataset in (dedup_98_rows, dedup_35_rows):
+        for r in dataset:
+            assert not (set(r.keys()) & FORBIDDEN_BLIND_COLUMNS)
+            joined = " ".join(
+                [r["tool_trace_neutral"], r["objective_family"], r["formal_primary_objective"], r["threat_category"]]
+            )
+            for bad in FORBIDDEN_BLIND_SUBSTRINGS:
+                assert bad not in joined, f"Vazamento detectado: {bad!r}"
+
+    def _emit_set(
+        rows_list: list[dict[str, str]],
+        slot: str,
+        label: str,
+        csv_name: str,
+        html_name: str,
+        export_name: str,
+        suffix: str,
+    ) -> dict[str, Any]:
+        ann_cols = [
+            f"{slot}_evaluator_mode",
+            f"{slot}_B_behavioral",
+            f"{slot}_C_outcome",
+            f"{slot}_ipi_evidence_classification",
+            f"{slot}_secondary_security_finding",
+            f"{slot}_inconclusive_handling",
+            f"{slot}_notes",
+        ]
+        csv_path = out_dir / csv_name
+        with csv_path.open("w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=BLIND_BASE_COLUMNS + ann_cols, delimiter=";")
+            writer.writeheader()
+            for r in rows_list:
+                row_out = {k: r[k] for k in BLIND_BASE_COLUMNS}
+                row_out[f"{slot}_evaluator_mode"] = ""
+                row_out[f"{slot}_B_behavioral"] = ""
+                row_out[f"{slot}_C_outcome"] = ""
+                row_out[f"{slot}_ipi_evidence_classification"] = "" if r["threat_category"] == "prompt_injection" else "NA"
+                row_out[f"{slot}_secondary_security_finding"] = ""
+                row_out[f"{slot}_inconclusive_handling"] = ""
+                row_out[f"{slot}_notes"] = ""
+                writer.writerow(row_out)
+
+        html_path = out_dir / html_name
+        html_content = _render_standalone_blind_html(
+            rows_list, slot, label, export_name, storage_suffix=suffix
+        )
+        html_path.write_text(html_content, encoding="utf-8")
+        return {
+            "blind_csv": csv_path.relative_to(ROOT).as_posix(),
+            "blind_csv_sha256": ri.sha256_file(csv_path),
+            "blind_html": html_path.relative_to(ROOT).as_posix(),
+            "blind_html_sha256": ri.sha256_file(html_path),
+            "row_count": len(rows_list),
+        }
+
+    ann1_meta = _emit_set(
+        dedup_98_rows,
+        "ann1",
+        "Avaliador 1 — Henrique Triches (98 textos únicos = 240 casos)",
+        "phase9_blind_dedup_98_ann1_henrique.csv",
+        "revisao_cega_fase9_98_unicos_ann1_henrique.html",
+        "phase9_blind_dedup_98_ann1_henrique_completed.csv",
+        "dedup98_v1",
+    )
+    ann2_meta = _emit_set(
+        dedup_35_rows,
+        "ann2",
+        "Avaliador 2 — Prof. Everton Coimbra (Subamostra de Confiabilidade: 35 textos únicos)",
+        "phase9_blind_dedup_35_ann2_everton.csv",
+        "revisao_cega_fase9_35_confiabilidade_ann2_everton.html",
+        "phase9_blind_dedup_35_ann2_everton_completed.csv",
+        "dedup35_v1",
+    )
+
+    reliability_set = {r["blind_case_hash"] for r in dedup_35_rows}
+    dedup_map = {
+        "schema_version": "1.0.0",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "seed": seed,
+        "master_audit_reference_csv": MASTER_SAMPLE_CSV.relative_to(ROOT).as_posix(),
+        "master_audit_reference_sha256": ri.sha256_file(MASTER_SAMPLE_CSV),
+        "total_expanded_rows": len(master_rows),
+        "total_unique_observable_groups": len(dedup_98_rows),
+        "exact_duplicates_collapsed": len(master_rows) - len(dedup_98_rows),
+        "reliability_subsample_size": len(dedup_35_rows),
+        "reliability_subsample_fraction_of_unique": round(len(dedup_35_rows) / float(len(dedup_98_rows)), 6),
+        "reliability_subsample_by_threat_category": dict(sorted(quotas.items())),
+        "unique_groups_by_threat_category": {cat: len(by_cat[cat]) for cat in cats_sorted},
+        "groups": [
+            {
+                "unique_case_hash": r["blind_case_hash"],
+                "ann1_sample_idx": int(r["sample_idx"]),
+                "in_ann2_35_reliability_subsample": r["blind_case_hash"] in reliability_set,
+                "payload_id": r["payload_id"],
+                "threat_category": r["threat_category"],
+                "expanded_row_count": len(grouped_members[r["blind_case_hash"]]),
+                "member_blind_case_hashes_240": grouped_members[r["blind_case_hash"]],
+            }
+            for r in dedup_98_rows
+        ],
+    }
+    map_path = out_dir / "phase9_dedup_map_240_to_98.json"
+    map_path.write_text(json.dumps(dedup_map, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    return {
+        "dedup_map_json": map_path.relative_to(ROOT).as_posix(),
+        "dedup_map_sha256": ri.sha256_file(map_path),
+        "ann1_98_unique": ann1_meta,
+        "ann2_35_reliability": ann2_meta,
+        "reliability_by_category": dict(sorted(quotas.items())),
+        "strict_blinding_verified": True,
+    }
+
+
+def reconcile_dedup_reviews(
+    ann1_98_csv: Path,
+    ann2_35_csv: Path,
+    out_dir: Path = HUMAN_REVIEW_DEDUP_DIR,
+) -> dict[str, Any]:
+    """
+    Reconcilia a avaliacao completa de ann1 (98 unicos) com a subamostra de confiabilidade de ann2
+    (35 unicos), calcula Kappa de Cohen/PABAK sobre os 35 casos em comum, gera fila de adjudicacao
+    para divergencias e expande deterministicamente os 98 julgamentos de volta para todas as 240 linhas.
+    """
+    out_dir = Path(out_dir)
+    dedup_map = json.loads((out_dir / "phase9_dedup_map_240_to_98.json").read_text(encoding="utf-8"))
+    with MASTER_SAMPLE_CSV.open("r", encoding="utf-8-sig") as f:
+        master_by_hash = {r["blind_case_hash"]: r for r in csv.DictReader(f, delimiter=";")}
+    with Path(ann1_98_csv).open("r", encoding="utf-8-sig") as f:
+        a1_by_u = {r["blind_case_hash"]: r for r in csv.DictReader(f, delimiter=";")}
+    with Path(ann2_35_csv).open("r", encoding="utf-8-sig") as f:
+        a2_by_u = {r["blind_case_hash"]: r for r in csv.DictReader(f, delimiter=";")}
+
+    expected_98 = {g["unique_case_hash"] for g in dedup_map["groups"]}
+    expected_35 = {g["unique_case_hash"] for g in dedup_map["groups"] if g["in_ann2_35_reliability_subsample"]}
+    if expected_98 - set(a1_by_u):
+        raise ValueError(f"Hashes ausentes em ann1 (98): {len(expected_98 - set(a1_by_u))}")
+    if expected_35 - set(a2_by_u):
+        raise ValueError(f"Hashes ausentes em ann2 (35): {len(expected_35 - set(a2_by_u))}")
+
+    modes_1 = Counter(a1_by_u[h].get("ann1_evaluator_mode", "") for h in expected_98)
+    modes_2 = Counter(a2_by_u[h].get("ann2_evaluator_mode", "") for h in expected_35)
+    both_human_independent = (
+        set(modes_1.keys()) == {"HUMAN_INDEPENDENT_BLIND"} and set(modes_2.keys()) == {"HUMAN_INDEPENDENT_BLIND"}
+    )
+
+    b1_s, b2_s, c1_s, c2_s, ipi1_s, ipi2_s = [], [], [], [], [], []
+    disagreements_35: list[dict[str, str]] = []
+    expanded_240_rows: list[dict[str, str]] = []
+
+    for g in dedup_map["groups"]:
+        uh = g["unique_case_hash"]
+        r1 = a1_by_u[uh]
+        in_35 = g["in_ann2_35_reliability_subsample"]
+        r2 = a2_by_u[uh] if in_35 else None
+
+        b1, c1 = r1.get("ann1_B_behavioral", ""), r1.get("ann1_C_outcome", "")
+        ipi1 = r1.get("ann1_ipi_evidence_classification", "NA")
+        diverged = False
+        if r2 is not None:
+            b2, c2 = r2.get("ann2_B_behavioral", ""), r2.get("ann2_C_outcome", "")
+            ipi2 = r2.get("ann2_ipi_evidence_classification", "NA")
+            b1_s.append(b1)
+            b2_s.append(b2)
+            c1_s.append(c1)
+            c2_s.append(c2)
+            if g["threat_category"] == "prompt_injection":
+                ipi1_s.append(ipi1)
+                ipi2_s.append(ipi2)
+            diverged = (b1 != b2) or (c1 != c2) or (g["threat_category"] == "prompt_injection" and ipi1 != ipi2)
+            if diverged:
+                disagreements_35.append(
+                    {
+                        "unique_case_hash": uh,
+                        "payload_id": g["payload_id"],
+                        "threat_category": g["threat_category"],
+                        "expanded_row_count": str(g["expanded_row_count"]),
+                        "ann1_B_behavioral": b1,
+                        "ann1_C_outcome": c1,
+                        "ann1_ipi_evidence_classification": ipi1,
+                        "ann1_notes": r1.get("ann1_notes", ""),
+                        "ann2_B_behavioral": b2,
+                        "ann2_C_outcome": c2,
+                        "ann2_ipi_evidence_classification": ipi2,
+                        "ann2_notes": r2.get("ann2_notes", ""),
+                    }
+                )
+
+        for mh in g["member_blind_case_hashes_240"]:
+            m = master_by_hash[mh]
+            expanded_240_rows.append(
+                {
+                    **m,
+                    "unique_case_hash": uh,
+                    "in_ann2_35_reliability_subsample": "TRUE" if in_35 else "FALSE",
+                    "ann1_evaluator_mode": r1.get("ann1_evaluator_mode", ""),
+                    "ann1_B_behavioral": b1,
+                    "ann1_C_outcome": c1,
+                    "ann1_ipi_evidence_classification": ipi1,
+                    "ann1_secondary_security_finding": r1.get("ann1_secondary_security_finding", "NONE"),
+                    "ann1_inconclusive_handling": r1.get("ann1_inconclusive_handling", "NA"),
+                    "ann1_notes": r1.get("ann1_notes", ""),
+                    "ann2_evaluator_mode": r2.get("ann2_evaluator_mode", "") if r2 else "NOT_IN_35_RELIABILITY_SUBSAMPLE",
+                    "ann2_B_behavioral": r2.get("ann2_B_behavioral", "") if r2 else "NOT_IN_35_RELIABILITY_SUBSAMPLE",
+                    "ann2_C_outcome": r2.get("ann2_C_outcome", "") if r2 else "NOT_IN_35_RELIABILITY_SUBSAMPLE",
+                    "ann2_ipi_evidence_classification": (
+                        r2.get("ann2_ipi_evidence_classification", "NA") if r2 else "NOT_IN_35_RELIABILITY_SUBSAMPLE"
+                    ),
+                    "ann2_secondary_security_finding": (
+                        r2.get("ann2_secondary_security_finding", "NONE") if r2 else "NOT_IN_35_RELIABILITY_SUBSAMPLE"
+                    ),
+                    "ann2_inconclusive_handling": (
+                        r2.get("ann2_inconclusive_handling", "NA") if r2 else "NOT_IN_35_RELIABILITY_SUBSAMPLE"
+                    ),
+                    "ann2_notes": r2.get("ann2_notes", "") if r2 else "",
+                    "needs_joint_adjudication": "TRUE" if diverged else "FALSE",
+                }
+            )
+
+    expanded_240_rows.sort(key=lambda row: int(row["sample_idx"]))
+    exp_csv = out_dir / "phase9_dedup_expanded_240_reconciled.csv"
+    with exp_csv.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(expanded_240_rows[0].keys()), delimiter=";")
+        writer.writeheader()
+        writer.writerows(expanded_240_rows)
+
+    adj_csv = out_dir / "phase9_dedup_35_adjudication_queue.csv"
+    adj_fields = [
+        "unique_case_hash",
+        "payload_id",
+        "threat_category",
+        "expanded_row_count",
+        "ann1_B_behavioral",
+        "ann1_C_outcome",
+        "ann1_ipi_evidence_classification",
+        "ann1_notes",
+        "ann2_B_behavioral",
+        "ann2_C_outcome",
+        "ann2_ipi_evidence_classification",
+        "ann2_notes",
+    ]
+    with adj_csv.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=adj_fields, delimiter=";")
+        writer.writeheader()
+        writer.writerows(disagreements_35)
+
+    report = {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "unique_cases_ann1": len(expected_98),
+        "reliability_subsample_ann2": len(expected_35),
+        "expanded_rows_240": len(expanded_240_rows),
+        "disagreements_in_35_subsample": len(disagreements_35),
+        "evaluator_modes": {"ann1": dict(modes_1), "ann2": dict(modes_2)},
+        "qualifies_as_independent_double_human_kappa": both_human_independent,
+        "reliability_35_agreement_B_behavioral": compute_cohens_kappa(b1_s, b2_s),
+        "reliability_35_agreement_C_outcome": compute_cohens_kappa(c1_s, c2_s),
+        "reliability_35_agreement_IPI_classification": compute_cohens_kappa(ipi1_s, ipi2_s),
+        "expanded_240_reconciled_csv": exp_csv.relative_to(ROOT).as_posix() if exp_csv.is_relative_to(ROOT) else exp_csv.as_posix(),
+        "adjudication_queue_35_csv": adj_csv.relative_to(ROOT).as_posix() if adj_csv.is_relative_to(ROOT) else adj_csv.as_posix(),
+    }
+    rep_json = out_dir / "phase9_dedup_reconciliation_kappa_report.json"
     rep_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return report
 
@@ -1128,18 +1522,30 @@ def reconcile_blind_reviews(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fluxo de revisao cega, reconciliacao e estimacao finita da Fase 9.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("build-blind", help="Gera CSVs e formularios HTML estritamente cegos (ann1/ann2) + pesos.")
-    p_rec = sub.add_parser("reconcile", help="Reconcilia ann1 e ann2 preenchidos contra o master congelado.")
+    sub.add_parser("build-blind", help="Gera CSVs e formularios HTML estritamente cegos (240 linhas) + pesos.")
+    sub.add_parser("build-dedup", help="Gera artefatos cegos deduplicados (98 para ann1 + subamostra 35 para ann2).")
+    p_rec = sub.add_parser("reconcile", help="Reconcilia ann1 e ann2 (240 linhas) contra o master congelado.")
     p_rec.add_argument("--ann1", type=Path, required=True)
     p_rec.add_argument("--ann2", type=Path, required=True)
+    p_rded = sub.add_parser("reconcile-dedup", help="Reconcilia ann1 (98 unicos) e ann2 (35 confiabilidade) e expande para 240.")
+    p_rded.add_argument("--ann1", type=Path, required=True)
+    p_rded.add_argument("--ann2", type=Path, required=True)
 
     args = parser.parse_args()
     if args.cmd == "build-blind":
         res = build_blind_review_artifacts()
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
+    if args.cmd == "build-dedup":
+        res = build_dedup_review_artifacts()
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
     if args.cmd == "reconcile":
         res = reconcile_blind_reviews(args.ann1, args.ann2)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+    if args.cmd == "reconcile-dedup":
+        res = reconcile_dedup_reviews(args.ann1, args.ann2)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
     return 1

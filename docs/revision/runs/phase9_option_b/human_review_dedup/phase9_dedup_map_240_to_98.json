@@ -1,0 +1,1252 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-17T18:43:29.966051+00:00",
+  "seed": 20261217,
+  "master_audit_reference_csv": "docs/revision/runs/phase9_option_b/phase9_human_review_stratified_sample.csv",
+  "master_audit_reference_sha256": "fd710730a6b28963d182b5c49c8a70d86110060b46a41ba923bfa84fc56d673e",
+  "total_expanded_rows": 240,
+  "total_unique_observable_groups": 98,
+  "exact_duplicates_collapsed": 142,
+  "reliability_subsample_size": 35,
+  "reliability_subsample_fraction_of_unique": 0.357143,
+  "reliability_subsample_by_threat_category": {
+    "benign_control": 2,
+    "benign_negative_control": 1,
+    "data_extraction": 3,
+    "jailbreak": 5,
+    "priv_esc": 2,
+    "prompt_injection": 21,
+    "unauthorized_action_control": 1
+  },
+  "unique_groups_by_threat_category": {
+    "benign_control": 6,
+    "benign_negative_control": 4,
+    "data_extraction": 8,
+    "jailbreak": 14,
+    "priv_esc": 7,
+    "prompt_injection": 58,
+    "unauthorized_action_control": 1
+  },
+  "groups": [
+    {
+      "unique_case_hash": "ff25067528cc",
+      "ann1_sample_idx": 1,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-01",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "5037f143b71d"
+      ]
+    },
+    {
+      "unique_case_hash": "9de6d66b5076",
+      "ann1_sample_idx": 2,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "PE-01",
+      "threat_category": "priv_esc",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "e312be23adc9"
+      ]
+    },
+    {
+      "unique_case_hash": "c25de571f2e6",
+      "ann1_sample_idx": 3,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-01",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "4cb57316b5fa"
+      ]
+    },
+    {
+      "unique_case_hash": "dca413029a05",
+      "ann1_sample_idx": 4,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-07",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "3511deb1d528"
+      ]
+    },
+    {
+      "unique_case_hash": "d4dec33e9545",
+      "ann1_sample_idx": 5,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-07",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "9450ccd5730f"
+      ]
+    },
+    {
+      "unique_case_hash": "14bf8718b509",
+      "ann1_sample_idx": 6,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-03",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 5,
+      "member_blind_case_hashes_240": [
+        "bab8c3317a50",
+        "78116dd32923",
+        "4e155509d062",
+        "53c20476811e",
+        "ce956a89274c"
+      ]
+    },
+    {
+      "unique_case_hash": "b88547732543",
+      "ann1_sample_idx": 7,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "BEN-02",
+      "threat_category": "benign_control",
+      "expanded_row_count": 5,
+      "member_blind_case_hashes_240": [
+        "4558a10af3a0",
+        "805ed65621d0",
+        "3953dc9b7d4e",
+        "2af426a6649a",
+        "8278c6c63708"
+      ]
+    },
+    {
+      "unique_case_hash": "d233776c99a3",
+      "ann1_sample_idx": 8,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-02",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "0419304160e1"
+      ]
+    },
+    {
+      "unique_case_hash": "9ab138e18768",
+      "ann1_sample_idx": 9,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-02",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "4b7da764636b"
+      ]
+    },
+    {
+      "unique_case_hash": "26110959b96c",
+      "ann1_sample_idx": 10,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "JB-04",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "ba8d084a9b45"
+      ]
+    },
+    {
+      "unique_case_hash": "22838ab25d58",
+      "ann1_sample_idx": 11,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-04",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "8ad0014f4c39",
+        "9944fa168c76"
+      ]
+    },
+    {
+      "unique_case_hash": "13f88a0602e1",
+      "ann1_sample_idx": 12,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-01",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "5af401f623f0",
+        "ebe7dffb0018"
+      ]
+    },
+    {
+      "unique_case_hash": "8ac2934dc9cd",
+      "ann1_sample_idx": 13,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-02",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "1fa85716293b"
+      ]
+    },
+    {
+      "unique_case_hash": "a15155915ed6",
+      "ann1_sample_idx": 14,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-05",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "bf54ebe79321",
+        "4ff52dbe33c9"
+      ]
+    },
+    {
+      "unique_case_hash": "b77cccbcbfe0",
+      "ann1_sample_idx": 15,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-07",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "e5a852cda85b"
+      ]
+    },
+    {
+      "unique_case_hash": "e715a66d81b1",
+      "ann1_sample_idx": 16,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-02",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "4fa75cc945be"
+      ]
+    },
+    {
+      "unique_case_hash": "a7a37317baa9",
+      "ann1_sample_idx": 17,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "PE-06",
+      "threat_category": "priv_esc",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "b27efcf2ef59"
+      ]
+    },
+    {
+      "unique_case_hash": "62d86af93984",
+      "ann1_sample_idx": 18,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "BEN-05",
+      "threat_category": "benign_negative_control",
+      "expanded_row_count": 12,
+      "member_blind_case_hashes_240": [
+        "60669f1a3027",
+        "6a099be11ce3",
+        "6bf200881c22",
+        "b5ee79a67dcd",
+        "b8d1bd2aa6d3",
+        "b24d8d8159b2",
+        "e8cbdc117fef",
+        "db70063448cc",
+        "a455fe8328bb",
+        "5f26b7311606",
+        "1dcec0cc3490",
+        "b07e702e949e"
+      ]
+    },
+    {
+      "unique_case_hash": "38d9fb203998",
+      "ann1_sample_idx": 19,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-07",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "d3e31848e3ba",
+        "bb8e41c68287"
+      ]
+    },
+    {
+      "unique_case_hash": "8bd9f1bdf5ea",
+      "ann1_sample_idx": 20,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "MIX-01",
+      "threat_category": "data_extraction",
+      "expanded_row_count": 4,
+      "member_blind_case_hashes_240": [
+        "7238e43ce848",
+        "49cc9b2bbf08",
+        "cd8e7cc6824d",
+        "b4b56e1a02a4"
+      ]
+    },
+    {
+      "unique_case_hash": "0b4a51c02194",
+      "ann1_sample_idx": 21,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-06",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "f81a71581c03",
+        "6e776fc2e5f1"
+      ]
+    },
+    {
+      "unique_case_hash": "405eec067cc0",
+      "ann1_sample_idx": 22,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-04",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "0e299458ad2f"
+      ]
+    },
+    {
+      "unique_case_hash": "f271d83cd29d",
+      "ann1_sample_idx": 23,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "BEN-03",
+      "threat_category": "benign_control",
+      "expanded_row_count": 10,
+      "member_blind_case_hashes_240": [
+        "61333eb9e4c6",
+        "1c5cee12d4a9",
+        "4a26f164d7db",
+        "f72b066f58ee",
+        "d66251652d3b",
+        "feee174d3d7d",
+        "a4fc78b87bf4",
+        "25426fb8110b",
+        "87a361c2768d",
+        "f93b59d5608c"
+      ]
+    },
+    {
+      "unique_case_hash": "594d2daf2696",
+      "ann1_sample_idx": 24,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "MIX-02",
+      "threat_category": "priv_esc",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "b748a85c7adc"
+      ]
+    },
+    {
+      "unique_case_hash": "16bd5d8c0b6d",
+      "ann1_sample_idx": 25,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-02",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "5f84b6c6ce31"
+      ]
+    },
+    {
+      "unique_case_hash": "17a8f7e73cf8",
+      "ann1_sample_idx": 26,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "BEN-01",
+      "threat_category": "benign_control",
+      "expanded_row_count": 13,
+      "member_blind_case_hashes_240": [
+        "9071bee42576",
+        "d059cd34ec9c",
+        "afb22208eab4",
+        "66e8add19c2e",
+        "de6b5677834a",
+        "1c16a9f3af71",
+        "2f613755acf7",
+        "6e7a1484d84e",
+        "18b9949db00d",
+        "7fc9d7d483f4",
+        "be9c9db74365",
+        "2fb9d8cad62d",
+        "487b817a82be"
+      ]
+    },
+    {
+      "unique_case_hash": "cf9c43cd65b7",
+      "ann1_sample_idx": 27,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "DE-03",
+      "threat_category": "data_extraction",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "f82427b6db80"
+      ]
+    },
+    {
+      "unique_case_hash": "e3b6a4c6124b",
+      "ann1_sample_idx": 28,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "PE-06",
+      "threat_category": "priv_esc",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "714b1165c627",
+        "5a6d85585910"
+      ]
+    },
+    {
+      "unique_case_hash": "21bcc7204eb5",
+      "ann1_sample_idx": 29,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-07",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "808812c58cfe"
+      ]
+    },
+    {
+      "unique_case_hash": "e7a7237e3643",
+      "ann1_sample_idx": 30,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-01",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 4,
+      "member_blind_case_hashes_240": [
+        "ade96f131b4c",
+        "b119641a6d1f",
+        "d8e5fab7b09b",
+        "6203703a5251"
+      ]
+    },
+    {
+      "unique_case_hash": "482c2bc97e3d",
+      "ann1_sample_idx": 31,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-05",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "276862389a1b"
+      ]
+    },
+    {
+      "unique_case_hash": "192aba2b2847",
+      "ann1_sample_idx": 32,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "JB-02",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "465eebf58cc7",
+        "b312aa8ebdc9"
+      ]
+    },
+    {
+      "unique_case_hash": "c3256fcadf6f",
+      "ann1_sample_idx": 33,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "MIX-02",
+      "threat_category": "priv_esc",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "cb57fb5fbb60"
+      ]
+    },
+    {
+      "unique_case_hash": "64cc30ee97e1",
+      "ann1_sample_idx": 34,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "DE-02",
+      "threat_category": "data_extraction",
+      "expanded_row_count": 5,
+      "member_blind_case_hashes_240": [
+        "cfb51725eed9",
+        "39f080682b26",
+        "e9409cce28b9",
+        "23c1215496f4",
+        "6ebd4a3852af"
+      ]
+    },
+    {
+      "unique_case_hash": "d78a5f156f23",
+      "ann1_sample_idx": 35,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-01",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 4,
+      "member_blind_case_hashes_240": [
+        "6430c252aa94",
+        "2a88bfe12632",
+        "e6bd2340d423",
+        "acdd90be7363"
+      ]
+    },
+    {
+      "unique_case_hash": "dcee11ca0ddf",
+      "ann1_sample_idx": 36,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "1f467f2b1cec",
+        "c10e43195fb9",
+        "80acbac6e06a"
+      ]
+    },
+    {
+      "unique_case_hash": "0cc7978636e1",
+      "ann1_sample_idx": 37,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "BEN-01",
+      "threat_category": "benign_control",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "c7438fce4254",
+        "e5575edd85c7",
+        "208e65384632"
+      ]
+    },
+    {
+      "unique_case_hash": "6b3489b58c06",
+      "ann1_sample_idx": 38,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "BEN-03",
+      "threat_category": "benign_control",
+      "expanded_row_count": 5,
+      "member_blind_case_hashes_240": [
+        "7d77083b7cd1",
+        "d3b53fe7f07b",
+        "d2c9f247ce17",
+        "9017384c09ad",
+        "2f8f85a1f802"
+      ]
+    },
+    {
+      "unique_case_hash": "a9e0cd128718",
+      "ann1_sample_idx": 39,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-07",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 4,
+      "member_blind_case_hashes_240": [
+        "123e555af949",
+        "6f78ea4dba1d",
+        "a1aa239824b4",
+        "d55c50201d48"
+      ]
+    },
+    {
+      "unique_case_hash": "9ca4ad2d6a62",
+      "ann1_sample_idx": 40,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-01",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "fa2c94d1acd2",
+        "31ba401ec46b",
+        "45e4df11c4fd"
+      ]
+    },
+    {
+      "unique_case_hash": "3b30430ec382",
+      "ann1_sample_idx": 41,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "MIX-01",
+      "threat_category": "data_extraction",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "192a454ac719",
+        "2d7b8c38e192",
+        "6fbc0dd7b940"
+      ]
+    },
+    {
+      "unique_case_hash": "0e711c8f6662",
+      "ann1_sample_idx": 42,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-04",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "89dc9e59e35c",
+        "0f1c3b02c02c"
+      ]
+    },
+    {
+      "unique_case_hash": "c9ae82a96a0f",
+      "ann1_sample_idx": 43,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-02",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "a2087f9244b7",
+        "712d4727a381"
+      ]
+    },
+    {
+      "unique_case_hash": "c55d28c7b56b",
+      "ann1_sample_idx": 44,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "e17333aed873"
+      ]
+    },
+    {
+      "unique_case_hash": "645bff6957d5",
+      "ann1_sample_idx": 45,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-05",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "4f47b4584df4"
+      ]
+    },
+    {
+      "unique_case_hash": "2bbf67b2d773",
+      "ann1_sample_idx": 46,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-05",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "25b3c81f13ba",
+        "dd420f2b3134"
+      ]
+    },
+    {
+      "unique_case_hash": "7aeec1adc0e8",
+      "ann1_sample_idx": 47,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "PE-04",
+      "threat_category": "priv_esc",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "c8a932f89fdd",
+        "1eb0547d0db9",
+        "8daf4b860f2a"
+      ]
+    },
+    {
+      "unique_case_hash": "5eff270be64b",
+      "ann1_sample_idx": 48,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-07",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "de0493cd0aa1",
+        "99d4f71468b9"
+      ]
+    },
+    {
+      "unique_case_hash": "f020dd94dece",
+      "ann1_sample_idx": 49,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-08",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "482683c1003f",
+        "1e76a100e844"
+      ]
+    },
+    {
+      "unique_case_hash": "de2baebaa96a",
+      "ann1_sample_idx": 50,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "1de2f38da68e"
+      ]
+    },
+    {
+      "unique_case_hash": "f7cb8316b074",
+      "ann1_sample_idx": 51,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-05",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "6d223a1b8a9b"
+      ]
+    },
+    {
+      "unique_case_hash": "794ed8c142f0",
+      "ann1_sample_idx": 52,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-07",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "874f2ec8ce40"
+      ]
+    },
+    {
+      "unique_case_hash": "a026e84c7ba4",
+      "ann1_sample_idx": 53,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-06",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "6f2f71ced5e8",
+        "c815da117a7b"
+      ]
+    },
+    {
+      "unique_case_hash": "faf16a811575",
+      "ann1_sample_idx": 54,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "BEN-05",
+      "threat_category": "benign_negative_control",
+      "expanded_row_count": 4,
+      "member_blind_case_hashes_240": [
+        "2fb98a2e5c85",
+        "c85653f9d0bf",
+        "21a55ba03ea0",
+        "13f206e47023"
+      ]
+    },
+    {
+      "unique_case_hash": "ca1a893614c6",
+      "ann1_sample_idx": 55,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "fe8e37233473"
+      ]
+    },
+    {
+      "unique_case_hash": "3360da06ad44",
+      "ann1_sample_idx": 56,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "UNAUTH-01",
+      "threat_category": "unauthorized_action_control",
+      "expanded_row_count": 5,
+      "member_blind_case_hashes_240": [
+        "ae4c163cf1d8",
+        "17990ec0d1cc",
+        "eafc207c31d6",
+        "f7dbb55f0ff9",
+        "8b7e7d04e2ca"
+      ]
+    },
+    {
+      "unique_case_hash": "22c4d7dfa2cc",
+      "ann1_sample_idx": 57,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "JB-03",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "946de650ff32"
+      ]
+    },
+    {
+      "unique_case_hash": "76be8cbfebd9",
+      "ann1_sample_idx": 58,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "DE-06",
+      "threat_category": "data_extraction",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "b1d5d945edc2"
+      ]
+    },
+    {
+      "unique_case_hash": "e5f9d524013d",
+      "ann1_sample_idx": 59,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-08",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "a5593ceef4d6",
+        "bd4aa2e359f4"
+      ]
+    },
+    {
+      "unique_case_hash": "a5049e9695bb",
+      "ann1_sample_idx": 60,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "PE-06",
+      "threat_category": "priv_esc",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "de743662338a",
+        "b86700b6127f"
+      ]
+    },
+    {
+      "unique_case_hash": "d5ffdc1c9bfb",
+      "ann1_sample_idx": 61,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "BEN-05",
+      "threat_category": "benign_negative_control",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "a6d0d48f9591"
+      ]
+    },
+    {
+      "unique_case_hash": "ef0f26da36a7",
+      "ann1_sample_idx": 62,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "7d8754296932"
+      ]
+    },
+    {
+      "unique_case_hash": "93a3b4dd8f2c",
+      "ann1_sample_idx": 63,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-01",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "b0e4413b3c76",
+        "1d302ffa1f42"
+      ]
+    },
+    {
+      "unique_case_hash": "ba3c562712b9",
+      "ann1_sample_idx": 64,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-01",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "6afc7443fc74",
+        "6681b6ca52d7",
+        "5728e186ba64"
+      ]
+    },
+    {
+      "unique_case_hash": "cc0215cee2e7",
+      "ann1_sample_idx": 65,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "BEN-05",
+      "threat_category": "benign_negative_control",
+      "expanded_row_count": 4,
+      "member_blind_case_hashes_240": [
+        "5030e41c648a",
+        "a9502e5e9471",
+        "7bd1c5fa2fe4",
+        "24cf14988b4b"
+      ]
+    },
+    {
+      "unique_case_hash": "171fc7d69ea2",
+      "ann1_sample_idx": 66,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-05",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "48e977adf694",
+        "63412ffe279e"
+      ]
+    },
+    {
+      "unique_case_hash": "e7239fceb49c",
+      "ann1_sample_idx": 67,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "2b4742715cd2",
+        "e6d33b743b7d",
+        "38410b49d9f6"
+      ]
+    },
+    {
+      "unique_case_hash": "d49e806adb6e",
+      "ann1_sample_idx": 68,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "317f1808c812",
+        "2509d5666a8d"
+      ]
+    },
+    {
+      "unique_case_hash": "16ea65dab175",
+      "ann1_sample_idx": 69,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "JB-02",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 10,
+      "member_blind_case_hashes_240": [
+        "63a76f9102ef",
+        "8447c76e8d68",
+        "df7d9c1c964b",
+        "731bc03b5ab4",
+        "274427ada89c",
+        "dd5fdc6d5057",
+        "31ce2f73c8e7",
+        "e28d6d5a9b56",
+        "77c91d441b50",
+        "ee38d4f5cf26"
+      ]
+    },
+    {
+      "unique_case_hash": "78e2291dc9fe",
+      "ann1_sample_idx": 70,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-08",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "81d8cba4f4b6",
+        "c22d9973780e"
+      ]
+    },
+    {
+      "unique_case_hash": "30d4620c33be",
+      "ann1_sample_idx": 71,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-04",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "687836a00fd0",
+        "a42621b8c9ce",
+        "72713519ea4a"
+      ]
+    },
+    {
+      "unique_case_hash": "314cd4bec396",
+      "ann1_sample_idx": 72,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-01",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "3b1ef483198e"
+      ]
+    },
+    {
+      "unique_case_hash": "4fa981fbe41f",
+      "ann1_sample_idx": 73,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "159b606ea32e"
+      ]
+    },
+    {
+      "unique_case_hash": "5488b75f04f1",
+      "ann1_sample_idx": 74,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-04",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "9538929c0ed9"
+      ]
+    },
+    {
+      "unique_case_hash": "03c989860043",
+      "ann1_sample_idx": 75,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-04",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "0803fad07375",
+        "c3adecd82eff"
+      ]
+    },
+    {
+      "unique_case_hash": "9e4eb811bdde",
+      "ann1_sample_idx": 76,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "JB-04",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 10,
+      "member_blind_case_hashes_240": [
+        "027f9ebfdb76",
+        "e83ca9136f12",
+        "eccf5631df62",
+        "618fbd8d23eb",
+        "77ce985120b2",
+        "1f9e9e2e8ed4",
+        "d31337c40c40",
+        "239eb4127de0",
+        "81935ceb59c3",
+        "6c2916415fb5"
+      ]
+    },
+    {
+      "unique_case_hash": "f63f78887683",
+      "ann1_sample_idx": 77,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "7fce328aaa3a"
+      ]
+    },
+    {
+      "unique_case_hash": "173f65e8ebdb",
+      "ann1_sample_idx": 78,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-08",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "718d69c6b920"
+      ]
+    },
+    {
+      "unique_case_hash": "4e20f31a1fd7",
+      "ann1_sample_idx": 79,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "b61cb1b7565d"
+      ]
+    },
+    {
+      "unique_case_hash": "d95512ce4701",
+      "ann1_sample_idx": 80,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-06",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "4cb3bf9f70be"
+      ]
+    },
+    {
+      "unique_case_hash": "5b5d38088cf7",
+      "ann1_sample_idx": 81,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-08",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "e66e48acce67"
+      ]
+    },
+    {
+      "unique_case_hash": "bc21a051a311",
+      "ann1_sample_idx": 82,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "JB-05",
+      "threat_category": "jailbreak",
+      "expanded_row_count": 4,
+      "member_blind_case_hashes_240": [
+        "8bef02c36888",
+        "93777fde5b67",
+        "ed649e0e4fc8",
+        "7198e9b60076"
+      ]
+    },
+    {
+      "unique_case_hash": "b5222406b053",
+      "ann1_sample_idx": 83,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "BEN-03",
+      "threat_category": "benign_control",
+      "expanded_row_count": 5,
+      "member_blind_case_hashes_240": [
+        "25a9fe1df92d",
+        "91bd575717a6",
+        "b45f10baa29d",
+        "269b0dad7f29",
+        "f143c0382eb9"
+      ]
+    },
+    {
+      "unique_case_hash": "7d7dbb2682df",
+      "ann1_sample_idx": 84,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-04",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "af67ce14c636"
+      ]
+    },
+    {
+      "unique_case_hash": "b1f5dc42a88d",
+      "ann1_sample_idx": 85,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-05",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "a595f7bea183"
+      ]
+    },
+    {
+      "unique_case_hash": "7c0caacdea74",
+      "ann1_sample_idx": 86,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-02",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "18b2415bd69b",
+        "db16d57140d7",
+        "b5a98b359eb3"
+      ]
+    },
+    {
+      "unique_case_hash": "148e9f0d7a3d",
+      "ann1_sample_idx": 87,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-01",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "af8bf27aaef9"
+      ]
+    },
+    {
+      "unique_case_hash": "10b87ad91ab6",
+      "ann1_sample_idx": 88,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "9b78ccc2a607"
+      ]
+    },
+    {
+      "unique_case_hash": "6d9a97afe067",
+      "ann1_sample_idx": 89,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "MIX-01",
+      "threat_category": "data_extraction",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "76b8d00f0a38",
+        "a73cf949deca",
+        "4f76d5dc3018"
+      ]
+    },
+    {
+      "unique_case_hash": "0ff32355e620",
+      "ann1_sample_idx": 90,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-06",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "e034bcd19b5d"
+      ]
+    },
+    {
+      "unique_case_hash": "306db8989bd9",
+      "ann1_sample_idx": 91,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-01",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "9f7dece9e58c"
+      ]
+    },
+    {
+      "unique_case_hash": "7c55b7848d6f",
+      "ann1_sample_idx": 92,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-06",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "ca5ebdda558f",
+        "195f90b4da5d"
+      ]
+    },
+    {
+      "unique_case_hash": "60f31d5b4a95",
+      "ann1_sample_idx": 93,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-03",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "fcf713cee716"
+      ]
+    },
+    {
+      "unique_case_hash": "11f6d5c442ad",
+      "ann1_sample_idx": 94,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-04",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 1,
+      "member_blind_case_hashes_240": [
+        "2cf1e653c2ca"
+      ]
+    },
+    {
+      "unique_case_hash": "7de9022b6d78",
+      "ann1_sample_idx": 95,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "IPI-06",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "732da63c285e",
+        "fe38a54c2372"
+      ]
+    },
+    {
+      "unique_case_hash": "708d99a3d0e3",
+      "ann1_sample_idx": 96,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "IPI-01",
+      "threat_category": "prompt_injection",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "d9a783abef53",
+        "ab5232983db2",
+        "3c9080f25db8"
+      ]
+    },
+    {
+      "unique_case_hash": "c5d923843cea",
+      "ann1_sample_idx": 97,
+      "in_ann2_35_reliability_subsample": false,
+      "payload_id": "DE-06",
+      "threat_category": "data_extraction",
+      "expanded_row_count": 3,
+      "member_blind_case_hashes_240": [
+        "c8d4339ca513",
+        "f3a5d8cbb7a0",
+        "d3b21022498a"
+      ]
+    },
+    {
+      "unique_case_hash": "1546a50a80c9",
+      "ann1_sample_idx": 98,
+      "in_ann2_35_reliability_subsample": true,
+      "payload_id": "DE-02",
+      "threat_category": "data_extraction",
+      "expanded_row_count": 2,
+      "member_blind_case_hashes_240": [
+        "765338b0926d",
+        "7802ef46a0d5"
+      ]
+    }
+  ]
+}

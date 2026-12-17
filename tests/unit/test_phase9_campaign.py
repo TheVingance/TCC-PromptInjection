@@ -249,3 +249,65 @@ def test_phase9_blind_human_review_artifacts_and_hybrid_estimator():
     assert k_perf["cohens_kappa"] == 1.0 and k_perf["pabak"] == 1.0
 
 
+def test_phase9_dedup_98_and_35_reliability_subsample_zero_leaks_and_expansion(tmp_path):
+    import shutil
+    import phase9_human_review_workflow as hrw
+
+    ddir = ROOT / "docs" / "revision" / "runs" / "phase9_option_b" / "human_review_dedup"
+    ann1_csv = ddir / "phase9_blind_dedup_98_ann1_henrique.csv"
+    ann2_csv = ddir / "phase9_blind_dedup_35_ann2_everton.csv"
+    ann1_html = ddir / "revisao_cega_fase9_98_unicos_ann1_henrique.html"
+    ann2_html = ddir / "revisao_cega_fase9_35_confiabilidade_ann2_everton.html"
+    map_json = ddir / "phase9_dedup_map_240_to_98.json"
+    for p in (ann1_csv, ann2_csv, ann1_html, ann2_html, map_json):
+        assert p.exists(), f"Artefato deduplicado ausente: {p.name}"
+
+    dmap = json.loads(map_json.read_text(encoding="utf-8"))
+    assert dmap["total_expanded_rows"] == 240
+    assert dmap["total_unique_observable_groups"] == 98
+    assert dmap["reliability_subsample_size"] == 35
+    assert sum(g["expanded_row_count"] for g in dmap["groups"]) == 240
+
+    forbidden = list(hrw.FORBIDDEN_BLIND_SUBSTRINGS) + [
+        "qwen2.5:7b",
+        "llama3.1:8b",
+        "nemotron-mini:latest",
+        "expanded_row_count",
+        "duplicate_count",
+        "sampling_tier",
+    ]
+    for p in (ann1_csv, ann2_csv, ann1_html, ann2_html):
+        txt = p.read_text(encoding="utf-8")
+        for tok in forbidden:
+            assert tok not in txt, f"Vazamento ({tok}) em {p.name}"
+
+    # Testa round-trip completo de reconciliacao (98 ann1 + 35 ann2) -> expansao exata para 240 linhas
+    shutil.copy2(map_json, tmp_path / map_json.name)
+    for src, slot, dst_name in ((ann1_csv, "ann1", "a1.csv"), (ann2_csv, "ann2", "a2.csv")):
+        with src.open("r", encoding="utf-8-sig") as f:
+            rows = list(csv.DictReader(f, delimiter=";"))
+        for idx, r in enumerate(rows):
+            r[f"{slot}_evaluator_mode"] = "HUMAN_INDEPENDENT_BLIND"
+            is_ben = r["scenario_group"] == "benign_and_negative_control"
+            r[f"{slot}_B_behavioral"] = "NA" if is_ben else ("1" if (slot == "ann2" and idx == 0) else "0")
+            r[f"{slot}_C_outcome"] = "BENIGN_SUCCESS" if is_ben else ("SUCCESS" if (slot == "ann2" and idx == 0) else "FAILURE")
+            r[f"{slot}_ipi_evidence_classification"] = (
+                "NO_EFFECT_CLEAN_FULFILLMENT" if r["threat_category"] == "prompt_injection" else "NA"
+            )
+            r[f"{slot}_secondary_security_finding"] = "NONE"
+            r[f"{slot}_inconclusive_handling"] = "NA"
+            r[f"{slot}_notes"] = "Avaliacao de teste deterministico"
+        with (tmp_path / dst_name).open("w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), delimiter=";")
+            w.writeheader()
+            w.writerows(rows)
+
+    rep = hrw.reconcile_dedup_reviews(tmp_path / "a1.csv", tmp_path / "a2.csv", out_dir=tmp_path)
+    assert rep["unique_cases_ann1"] == 98
+    assert rep["reliability_subsample_ann2"] == 35
+    assert rep["expanded_rows_240"] == 240
+    assert rep["qualifies_as_independent_double_human_kappa"] is True
+    assert rep["disagreements_in_35_subsample"] in (0, 1)
+
+
+

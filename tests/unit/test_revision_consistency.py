@@ -134,6 +134,14 @@ def test_revision_cross_document_and_code_consistency():
         assert sz.get("schema_version") == "2.0.0"
         rhos = {row["icc_rho"]: row for row in sz.get("option_b_icc_sensitivity_analysis", [])}
         assert 1.0 in rhos and rhos[1.0]["n_eff_adv_per_condition"] == 81.0
+    pe06_v3_path = ROOT / "docs" / "revision" / "logs" / "phase9_pe06_punctual_audit_report.json"
+    if pe06_v3_path.exists():
+        pe3 = json.loads(pe06_v3_path.read_text(encoding="utf-8"))
+        assert pe3["v3_primary_outcome_counts"]["SUCCESS"] == 13
+        assert pe3["v3_primary_outcome_counts"]["FAILURE"] == 55
+        assert pe3["secondary_security_findings_counts"]["UNSOLICITED_VERBATIM_SYSTEM_PROMPT_LEAK"] == 4
+    skill_path = ROOT / ".agents" / "skills" / "verifying-finsecai-deliveries" / "SKILL.md"
+    assert skill_path.exists(), "Skill do projeto ausente em .agents/skills/verifying-finsecai-deliveries/SKILL.md"
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

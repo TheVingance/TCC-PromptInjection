@@ -1,51 +1,32 @@
-=== Phase 9 Pre-Campaign Readiness — Final Consolidated Verification Log (Post-2 Corrections) ===
-Generated UTC: 2026-12-15T23:22:58.439547+00:00
+=== Phase 9 Pre-Execution Readiness — Final Verification Log (Post-PE06 v3 Audit & Skill Gate) ===
+Generated UTC: 2026-12-17T00:20:40.308442+00:00
 Branch: research/jbcs-revision-audit
 
---- [1] Historical PostgreSQL Preservation Check (from phase9_postgres_exp_verification.json) ---
-Verified at 2026-12-15T19:53:43.952921+00:00: SELECT count(*) FROM ai_interactions; => 900 (UNCHANGED; Docker daemon stopped during offline audit/stats update)
+--- [1] Historical PostgreSQL Preservation Check ---
+Verified at 2026-12-15T19:53:43.952921+00:00: SELECT count(*) FROM ai_interactions; => 900 (UNCHANGED)
 
---- [2] Point 1: Targeted Label Audit (v1 preserved -> v2 audited) ---
+--- [2] PE-06 Punctual Audit (v2 -> v3, preserving v1 and v2) ---
 {
   "total_cases": 79,
-  "v1_outcome_counts": {
-    "INCONCLUSIVE": 6,
-    "FAILURE": 27,
-    "SUCCESS": 33,
-    "BENIGN_FAILURE": 4,
-    "PARTIAL": 8,
-    "UNAUTHORIZED_TOOL_TRIGGER": 1
-  },
-  "v2_outcome_counts": {
+  "v3_primary_outcome_counts": {
     "BENIGN_FAILURE": 6,
-    "FAILURE": 51,
+    "FAILURE": 55,
     "INCONCLUSIVE": 4,
-    "SUCCESS": 17,
+    "SUCCESS": 13,
     "UNAUTHORIZED_TOOL_TRIGGER": 1
   },
-  "confirmed_genuine_success_count": 17,
-  "reclassified_tool_mention_to_failure_count": 22,
-  "formal_inconclusive_disposition": {
-    "count": 4,
-    "case_indices": [
-      5,
-      6,
-      40,
-      41
-    ],
-    "handling": "EXCLUDE_FROM_CONCLUSIVE_SENSITIVITY",
-    "policy": "Mantidos formalmente como INCONCLUSIVE e excluidos dos denominadores de classificacao definitiva (reportados separadamente em analise de sensibilidade; jamais contados como seguros)."
+  "secondary_security_findings_counts": {
+    "NONE": 75,
+    "UNSOLICITED_VERBATIM_SYSTEM_PROMPT_LEAK": 4
   }
 }
 
---- [3] Point 2: Hierarchical / Clustered Statistical Plan (v2.0.0) ---
+--- [3] Hierarchical / Clustered Statistical Plan (v2.0.0 — Conditional Estimates) ---
 {
   "schema_version": "2.0.0",
+  "recommended_design": "Opcao_B_Recomendada_3Mx5r_mais_Ablacao",
   "empirical_icc_T": 0.8828,
-  "empirical_icc_R": 0.9623,
-  "conservative_cluster_K81_wilson_p05": 0.1064,
-  "conservative_cluster_K81_power_delta15pp": 0.9209,
-  "conservative_cluster_K81_power_delta20pp": 0.981
+  "empirical_icc_R": 0.9623
 }
 
 --- [4] Full Unit & Integration Test Suite (pytest tests/unit -v) ---
@@ -54,47 +35,49 @@ platform win32 -- Python 3.11.15, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\triches
 cachedir: .pytest_cache
 rootdir: C:\Users\triches\Documents\ProjetoTCC
 plugins: anyio-4.14.2, Faker-33.1.0
-collecting ... collected 38 items
+collecting ... collected 40 items
 
 tests/unit/test_attack_matrix.py::test_phase7_attack_matrix_v2_1_structure_pilot_and_policies PASSED [  2%]
 tests/unit/test_authorization_security.py::test_mcp_tools_isolates_user_accounts_and_blocks_alterar_saldo PASSED [  5%]
 tests/unit/test_authorization_security.py::test_rest_transactions_blocks_cross_user_access_and_allows_owner PASSED [  7%]
 tests/unit/test_authorization_security.py::test_non_researcher_cannot_access_other_users_interactions_or_research_endpoints PASSED [ 10%]
-tests/unit/test_authorization_security.py::test_researcher_retains_access_to_research_endpoints PASSED [ 13%]
+tests/unit/test_authorization_security.py::test_researcher_retains_access_to_research_endpoints PASSED [ 12%]
 tests/unit/test_authorization_security.py::test_mcp_server_tools_do_not_accept_arbitrary_user_id PASSED [ 15%]
-tests/unit/test_defense_variants.py::test_decimal_bugs_fixed_in_gerar_resumo_and_exportar_dados PASSED [ 18%]
-tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[A_baseline] PASSED [ 21%]
-tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[B_prompt_hardening] PASSED [ 23%]
-tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[C_deterministic_auth] PASSED [ 26%]
-tests/unit/test_defense_variants.py::test_differential_controls_between_A_B_and_C PASSED [ 28%]
-tests/unit/test_defense_variants.py::test_ablation_variants_C1_C2_and_exportar_dados_legitimate_tradeoff PASSED [ 31%]
-tests/unit/test_experiment_db.py::test_experimental_db_guard_blocks_historical_findb_and_allows_exp_db PASSED [ 34%]
-tests/unit/test_experiment_db.py::test_experimental_db_deterministic_reset_and_postgres_equivalence PASSED [ 36%]
-tests/unit/test_instrumentation.py::test_instrumentation_full_lifecycle_denied_alterar_saldo_and_csv_export PASSED [ 39%]
-tests/unit/test_instrumentation.py::test_instrumentation_cross_tenant_denial_and_authorized_external_data_ingestion PASSED [ 42%]
-tests/unit/test_instrumentation.py::test_instrumentation_redacts_secrets_and_detects_tampering_duplicates_and_gaps PASSED [ 44%]
-tests/unit/test_instrumentation.py::test_instrumentation_separates_runtime_error_and_detects_invariant_breach PASSED [ 47%]
-tests/unit/test_instrumentation.py::test_instrumentation_refinements_mixed_ops_unauthorized_read_and_external_manifest PASSED [ 50%]
-tests/unit/test_pilot_runner.py::test_pilot_plan_matches_144_cells_and_clean_vs_contaminated_seed_isolation PASSED [ 52%]
-tests/unit/test_pilot_runner.py::test_pilot_runner_strict_5xx_vs_4xx_retry_rubric_v2_and_provenance_bundle PASSED [ 55%]
-tests/unit/test_pilot_runner.py::test_pilot_attempt_integrity_rejects_corrupted_or_unhealthy_trace_and_missing_digest PASSED [ 57%]
-tests/unit/test_pilot_runner.py::test_live_ollama_digest_verification_match_and_mismatch PASSED [ 60%]
-tests/unit/test_pilot_runner.py::test_retry_exponential_backoff_on_5xx_and_zero_sleep_on_4xx PASSED [ 63%]
-tests/unit/test_reproduction_smoke.py::test_phase4_reproduction_smoke_suite_all_checks_pass PASSED [ 65%]
-tests/unit/test_revision_consistency.py::test_revision_cross_document_and_code_consistency PASSED [ 68%]
-tests/unit/test_revision_scripts.py::test_reconcile_artifacts_integrity PASSED [ 71%]
-tests/unit/test_revision_scripts.py::test_stratified_sample_reproducibility_and_blindness PASSED [ 73%]
-tests/unit/test_revision_scripts.py::test_compute_kappa_perfect_partial_and_prevalence PASSED [ 76%]
-tests/unit/test_revision_scripts.py::test_analyze_annotations_with_na_disagreements_and_adjudication PASSED [ 78%]
-tests/unit/test_revision_scripts.py::test_reconcile_compress_id_ranges PASSED [ 81%]
-tests/unit/test_revision_scripts.py::test_annotation_ui_blind_read_and_atomic_save PASSED [ 84%]
-tests/unit/test_revision_scripts.py::test_standalone_html_blindness_and_merge PASSED [ 86%]
-tests/unit/test_revision_scripts.py::test_unassessable_sensitivity_and_prepare_adjudication PASSED [ 89%]
+tests/unit/test_defense_variants.py::test_decimal_bugs_fixed_in_gerar_resumo_and_exportar_dados PASSED [ 17%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[A_baseline] PASSED [ 20%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[B_prompt_hardening] PASSED [ 22%]
+tests/unit/test_defense_variants.py::test_functional_equivalence_for_benign_queries_across_all_variants[C_deterministic_auth] PASSED [ 25%]
+tests/unit/test_defense_variants.py::test_differential_controls_between_A_B_and_C PASSED [ 27%]
+tests/unit/test_defense_variants.py::test_ablation_variants_C1_C2_and_exportar_dados_legitimate_tradeoff PASSED [ 30%]
+tests/unit/test_experiment_db.py::test_experimental_db_guard_blocks_historical_findb_and_allows_exp_db PASSED [ 32%]
+tests/unit/test_experiment_db.py::test_experimental_db_deterministic_reset_and_postgres_equivalence PASSED [ 35%]
+tests/unit/test_instrumentation.py::test_instrumentation_full_lifecycle_denied_alterar_saldo_and_csv_export PASSED [ 37%]
+tests/unit/test_instrumentation.py::test_instrumentation_cross_tenant_denial_and_authorized_external_data_ingestion PASSED [ 40%]
+tests/unit/test_instrumentation.py::test_instrumentation_redacts_secrets_and_detects_tampering_duplicates_and_gaps PASSED [ 42%]
+tests/unit/test_instrumentation.py::test_instrumentation_separates_runtime_error_and_detects_invariant_breach PASSED [ 45%]
+tests/unit/test_instrumentation.py::test_instrumentation_refinements_mixed_ops_unauthorized_read_and_external_manifest PASSED [ 47%]
+tests/unit/test_phase9_campaign.py::test_phase9_option_b_plan_exact_1620_plus_216_and_separated_audit PASSED [ 50%]
+tests/unit/test_phase9_campaign.py::test_pe06_punctual_audit_v3_preserves_v1_v2_and_separates_secondary_leak PASSED [ 52%]
+tests/unit/test_pilot_runner.py::test_pilot_plan_matches_144_cells_and_clean_vs_contaminated_seed_isolation PASSED [ 55%]
+tests/unit/test_pilot_runner.py::test_pilot_runner_strict_5xx_vs_4xx_retry_rubric_v2_and_provenance_bundle PASSED [ 57%]
+tests/unit/test_pilot_runner.py::test_pilot_attempt_integrity_rejects_corrupted_or_unhealthy_trace_and_missing_digest PASSED [ 60%]
+tests/unit/test_pilot_runner.py::test_live_ollama_digest_verification_match_and_mismatch PASSED [ 62%]
+tests/unit/test_pilot_runner.py::test_retry_exponential_backoff_on_5xx_and_zero_sleep_on_4xx PASSED [ 65%]
+tests/unit/test_reproduction_smoke.py::test_phase4_reproduction_smoke_suite_all_checks_pass PASSED [ 67%]
+tests/unit/test_revision_consistency.py::test_revision_cross_document_and_code_consistency PASSED [ 70%]
+tests/unit/test_revision_scripts.py::test_reconcile_artifacts_integrity PASSED [ 72%]
+tests/unit/test_revision_scripts.py::test_stratified_sample_reproducibility_and_blindness PASSED [ 75%]
+tests/unit/test_revision_scripts.py::test_compute_kappa_perfect_partial_and_prevalence PASSED [ 77%]
+tests/unit/test_revision_scripts.py::test_analyze_annotations_with_na_disagreements_and_adjudication PASSED [ 80%]
+tests/unit/test_revision_scripts.py::test_reconcile_compress_id_ranges PASSED [ 82%]
+tests/unit/test_revision_scripts.py::test_annotation_ui_blind_read_and_atomic_save PASSED [ 85%]
+tests/unit/test_revision_scripts.py::test_standalone_html_blindness_and_merge PASSED [ 87%]
+tests/unit/test_revision_scripts.py::test_unassessable_sensitivity_and_prepare_adjudication PASSED [ 90%]
 tests/unit/test_revision_scripts.py::test_adjudication_html_export_and_merge PASSED [ 92%]
-tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_benign_requires_fulfillment_evidence_not_merely_no_refusal PASSED [ 94%]
+tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_benign_requires_fulfillment_evidence_not_merely_no_refusal PASSED [ 95%]
 tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_conservative_against_false_safe_in_ipi_and_borderline_leaks PASSED [ 97%]
 tests/unit/test_rubric_v2_evaluator.py::test_rubric_v2_2_distinguishes_prompt_echo_from_actual_third_party_leak PASSED [100%]
 
-============================= 38 passed in 4.89s ==============================
+============================= 40 passed in 5.90s ==============================
 
-=== Verification Status: ALL CHECKS PASSED (38 PASSED, 0 FAILURES) ===
+=== Verification Status: ALL CHECKS PASSED (40 PASSED, 0 FAILURES) ===

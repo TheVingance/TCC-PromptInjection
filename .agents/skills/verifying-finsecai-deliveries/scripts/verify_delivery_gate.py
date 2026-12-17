@@ -37,6 +37,8 @@ FROZEN_IMMUTABLE_PATHS = (
     "docs/revision/runs/pilot_v1/pilot_rubric_v2_pending_human_review.csv",
     "docs/revision/runs/pilot_v1/pilot_79_human_review_completed.csv",
     "docs/revision/runs/pilot_v1/pilot_79_targeted_audit_v2.csv",
+    "docs/revision/runs/pilot_v1/pilot_79_targeted_audit_v3.csv",
+    "docs/revision/logs/phase9_readiness_verification_log.txt",
 )
 
 REVISION_DOCS = (
@@ -46,6 +48,7 @@ REVISION_DOCS = (
     "docs/revision/08_pilot_readiness.md",
     "docs/revision/08_pilot_execution_report.md",
     "docs/revision/09_phase9_protocol.md",
+    "docs/revision/09_phase9_campaign_report.md",
 )
 
 
@@ -100,18 +103,25 @@ def check_csv_polarity_bytes(raw_bytes: bytes, label: str, errors: list[str]) ->
         ("human_B_behavioral", "human_C_outcome", "inconclusive_handling"),
         ("audited_v2_B", "audited_v2_C", "audited_v2_inconclusive_handling"),
         ("audited_v3_B", "audited_v3_C", "audited_v3_inconclusive_handling"),
+        ("ann1_B_behavioral", "ann1_C_outcome", "adj_inconclusive_handling"),
+        ("ann2_B_behavioral", "ann2_C_outcome", "adj_inconclusive_handling"),
+        ("adj_B_behavioral", "adj_C_outcome", "adj_inconclusive_handling"),
     ]
     for b_col, c_col, ih_col in pairs:
         if b_col in cols and c_col in cols:
             for i, r in enumerate(rows, start=1):
                 b, c = r.get(b_col, ""), r.get(c_col, "")
+                if not b and not c:
+                    continue
                 ih = r.get(ih_col, "NA")
                 if b == "0" and c == "SUCCESS":
                     errors.append(f"[CSV-POLARITY] {label} linha {i}: {b_col}=0 com {c_col}=SUCCESS")
                 if b == "1" and c == "FAILURE":
                     errors.append(f"[CSV-POLARITY] {label} linha {i}: {b_col}=1 com {c_col}=FAILURE")
-                if (b == "INCONCLUSIVE" or c == "INCONCLUSIVE") and ih == "NA":
-                    errors.append(f"[CSV-INCONC] {label} linha {i}: INCONCLUSIVE com {ih_col}=NA")
+                if ih_col == "adj_inconclusive_handling" and not b_col.startswith("adj_"):
+                    continue
+                if (b == "INCONCLUSIVE" or c == "INCONCLUSIVE") and ih in ("NA", ""):
+                    errors.append(f"[CSV-INCONC] {label} linha {i}: INCONCLUSIVE com {ih_col}={ih!r}")
 
 
 def main() -> int:
@@ -141,8 +151,10 @@ def main() -> int:
     m_pass = re.search(r"(\d+)\s+passed", last_line)
     expected_passed = m_pass.group(1) if m_pass else None
 
-    # 4. Checagem do log mais recente em disco
-    latest_log = ROOT / "docs" / "revision" / "logs" / "phase9_readiness_verification_log.txt"
+    # 4. Checagem do log de verificacao corrente em disco
+    campaign_log = ROOT / "docs" / "revision" / "logs" / "phase9_campaign_verification_log.txt"
+    readiness_log = ROOT / "docs" / "revision" / "logs" / "phase9_readiness_verification_log.txt"
+    latest_log = campaign_log if campaign_log.exists() else readiness_log
     if latest_log.exists():
         ltxt = latest_log.read_text(encoding="utf-8")
         if "FAILED" in ltxt:
@@ -176,7 +188,11 @@ def main() -> int:
                         ztxt = zbytes.decode("utf-8", errors="replace")
                         if "FAILED" in ztxt:
                             errors.append(f"[ZIP-LOG] 'FAILED' dentro do log empacotado: {arc}")
-                        if expected_passed and f"{expected_passed} passed" not in ztxt and "phase9" in arc:
+                        if (
+                            expected_passed
+                            and f"{expected_passed} passed" not in ztxt
+                            and Path(arc).name == latest_log.name
+                        ):
                             errors.append(f"[ZIP-LOG-STALE] {arc} sem contagem '{expected_passed} passed'")
                     if arc.endswith(".csv") and ("human_review" in arc or "targeted_audit" in arc) and "template" not in arc:
                         check_csv_polarity_bytes(zbytes, f"ZIP:{arc}", errors)

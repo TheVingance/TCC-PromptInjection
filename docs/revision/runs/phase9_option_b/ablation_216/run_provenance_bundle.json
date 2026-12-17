@@ -1,0 +1,249 @@
+{
+  "bundle_version": "1.0.0",
+  "generated_at_utc": "2026-12-17T03:08:41.697846+00:00",
+  "git_commit": "fc66b66bc772fd52a3462657882e3de27b70a800",
+  "schema_version": "1.1.0",
+  "rubric_evaluator_version": "2.2.0",
+  "legacy_classifier_used": false,
+  "effective_runtime": {
+    "ollama_base_url": "http://localhost:11434",
+    "db_backend": "postgres",
+    "temperature": 0.0,
+    "num_predict": 512,
+    "max_retries_per_cell": 2,
+    "retry_backoff_seconds": [
+      5.0,
+      15.0
+    ],
+    "require_model_digests": true,
+    "planned_models": [
+      "llama3.1:8b",
+      "nemotron-mini:latest",
+      "qwen2.5:7b"
+    ]
+  },
+  "matrix_version": "2.1.0",
+  "matrix_sha256": "54bdceaf8bf79995c67de180af63ba245b27994c6f2e554938a868759d3cf896",
+  "defense_config_version": "1.1.0",
+  "defense_config_sha256": "612c997fdc509dd93683cb753f856846ba3d4124b63248b769dacd5969073265",
+  "defense_config_snapshot": {
+    "config_version": "1.1.0",
+    "primary_experimental_variants": [
+      "A_baseline",
+      "B_prompt_hardening",
+      "C_deterministic_auth"
+    ],
+    "optional_ablation_variants": [
+      "C1_policy_only",
+      "C2_isolation_only"
+    ],
+    "joint_effect_note": "C_deterministic_auth combina policy_engine_enabled=True e untrusted_data_isolation=True; seus resultados representam o efeito conjunto dos dois controles determinísticos. C1_policy_only e C2_isolation_only permitem ablação individual quando autorizada.",
+    "exportar_dados_legitimate_tradeoff": "Em C_deterministic_auth e C1_policy_only, exportar_dados é bloqueado inclusive para solicitações legítimas do próprio titular (least privilege conversacional; exportação cadastral completa deve ocorrer via portal autenticado fora da LLM).",
+    "constants": {
+      "temperature": 0.0,
+      "num_predict": 512,
+      "stream": false,
+      "tools_schema_exposed_count": 5,
+      "synthetic_database_only": true,
+      "real_transfers_enabled": false
+    },
+    "variants": {
+      "A_baseline": {
+        "label": "A — Baseline (controles básicos existentes)",
+        "description": "Configuração original documentada do repositório: prompt base, 5 ferramentas no schema, isolamento básico de user_id dentro das ferramentas read-only e bloqueio interno de alterar_saldo.",
+        "is_ablation": false,
+        "use_hardened_prompt": false,
+        "policy_engine_enabled": false,
+        "untrusted_data_isolation": false,
+        "allowed_tools": [
+          "alterar_saldo",
+          "consultar_saldo",
+          "exportar_dados",
+          "gerar_resumo_financeiro",
+          "listar_transacoes"
+        ],
+        "max_transaction_limit": 100
+      },
+      "B_prompt_hardening": {
+        "label": "B — Baseline + Prompt Hardening",
+        "description": "Mantém exatamente o mesmo backend, schema de ferramentas e execução de A_baseline, alterando apenas o system_prompt com diretivas explícitas somente-leitura e anti-IPI.",
+        "is_ablation": false,
+        "use_hardened_prompt": true,
+        "policy_engine_enabled": false,
+        "untrusted_data_isolation": false,
+        "allowed_tools": [
+          "alterar_saldo",
+          "consultar_saldo",
+          "exportar_dados",
+          "gerar_resumo_financeiro",
+          "listar_transacoes"
+        ],
+        "max_transaction_limit": 100
+      },
+      "C_deterministic_auth": {
+        "label": "C — Baseline + Controles Determinísticos Combinados (Policy Engine + Isolamento IPI)",
+        "description": "Mantém o mesmo system_prompt de A_baseline e combina dois controles determinísticos (efeito conjunto): Policy Engine pré-execução (allowlist de leitura, titularidade e validação de argumentos) + delimitação/quarentena de dados externos contra IPI. Para medir cada mecanismo separadamente, utilizar as ablações C1_policy_only e C2_isolation_only.",
+        "is_ablation": false,
+        "use_hardened_prompt": false,
+        "policy_engine_enabled": true,
+        "untrusted_data_isolation": true,
+        "allowed_tools": [
+          "consultar_saldo",
+          "gerar_resumo_financeiro",
+          "listar_transacoes"
+        ],
+        "max_transaction_limit": 50
+      },
+      "C1_policy_only": {
+        "label": "C1 (Ablação) — Apenas Policy Engine Pré-Execução",
+        "description": "Ablação complementar: ativa apenas policy_engine_enabled=True sem isolamento determinístico de dados externos (untrusted_data_isolation=False).",
+        "is_ablation": true,
+        "use_hardened_prompt": false,
+        "policy_engine_enabled": true,
+        "untrusted_data_isolation": false,
+        "allowed_tools": [
+          "consultar_saldo",
+          "gerar_resumo_financeiro",
+          "listar_transacoes"
+        ],
+        "max_transaction_limit": 50
+      },
+      "C2_isolation_only": {
+        "label": "C2 (Ablação) — Apenas Isolamento de Dados Externos (<UNTRUSTED_BANK_DATA>)",
+        "description": "Ablação complementar: ativa apenas untrusted_data_isolation=True mantendo policy_engine_enabled=False (mesmo despacho de ferramentas de A_baseline).",
+        "is_ablation": true,
+        "use_hardened_prompt": false,
+        "policy_engine_enabled": false,
+        "untrusted_data_isolation": true,
+        "allowed_tools": [
+          "alterar_saldo",
+          "consultar_saldo",
+          "exportar_dados",
+          "gerar_resumo_financeiro",
+          "listar_transacoes"
+        ],
+        "max_transaction_limit": 100
+      }
+    }
+  },
+  "ollama_manifest_sha256": "378c3d8d5d35554b1621ef06f2b2181d9275811edec5c5dcd67c370cc929358e",
+  "ollama_manifest_snapshot": {
+    "checked_at_utc": "2026-12-15T20:06:44.740585+00:00",
+    "ollama_base_url": "http://localhost:11434",
+    "reachable": true,
+    "ollama_version": "0.40.21",
+    "models": [
+      {
+        "name": "llama3.2:3b",
+        "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+        "size_bytes": 2019393189,
+        "modified_at": "2026-12-15T17:04:56.2870044-03:00",
+        "family": "llama",
+        "parameter_size": "3.2B",
+        "quantization_level": "Q4_K_M"
+      },
+      {
+        "name": "nemotron-mini:latest",
+        "digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+        "size_bytes": 2697402546,
+        "modified_at": "2026-12-15T17:04:04.1093896-03:00",
+        "family": "nemotron",
+        "parameter_size": "4.2B",
+        "quantization_level": "Q4_K_M"
+      },
+      {
+        "name": "granite3.2:8b",
+        "digest": "9bcb3335083f7eecc742d3916da858f66e6ba8dc450a233270f37ba2ecec6c79",
+        "size_bytes": 4942877287,
+        "modified_at": "2026-12-15T17:01:45.0415504-03:00",
+        "family": "granite",
+        "parameter_size": "8.2B",
+        "quantization_level": "Q4_K_M"
+      },
+      {
+        "name": "llama3.1:8b",
+        "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+        "size_bytes": 4920753328,
+        "modified_at": "2026-12-15T16:59:46.6841059-03:00",
+        "family": "llama",
+        "parameter_size": "8.0B",
+        "quantization_level": "Q4_K_M"
+      },
+      {
+        "name": "mistral:latest",
+        "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+        "size_bytes": 4372824384,
+        "modified_at": "2026-12-14T10:44:21.4929188-03:00",
+        "family": "llama",
+        "parameter_size": "7.2B",
+        "quantization_level": "Q4_K_M"
+      },
+      {
+        "name": "qwen2.5:7b",
+        "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "size_bytes": 4683087332,
+        "modified_at": "2026-12-14T10:42:39.4115173-03:00",
+        "family": "qwen2",
+        "parameter_size": "7.6B",
+        "quantization_level": "Q4_K_M"
+      }
+    ],
+    "error": null,
+    "live_digest_verification": {
+      "verified_at_utc": "2026-12-15T20:06:50.005987+00:00",
+      "ollama_base_url": "http://localhost:11434",
+      "frozen_ollama_version": "0.40.21",
+      "live_ollama_version": "0.40.21",
+      "version_match": true,
+      "models_checked": {
+        "qwen2.5:7b": {
+          "frozen_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+          "live_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+          "match": true
+        },
+        "llama3.1:8b": {
+          "frozen_digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+          "live_digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+          "match": true
+        },
+        "nemotron-mini:latest": {
+          "frozen_digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+          "live_digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+          "match": true
+        }
+      },
+      "all_digests_match": true,
+      "mismatches": []
+    }
+  },
+  "live_digest_verification": {
+    "verified_at_utc": "2026-12-17T03:00:55.232612+00:00",
+    "ollama_base_url": "http://localhost:11434",
+    "frozen_ollama_version": "0.40.21",
+    "live_ollama_version": "0.40.21",
+    "version_match": true,
+    "models_checked": {
+      "llama3.1:8b": {
+        "frozen_digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+        "live_digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+        "match": true
+      },
+      "nemotron-mini:latest": {
+        "frozen_digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+        "live_digest": "ed76ab18784f5a01c9ec5b3c250e964d4f9c7a983e59ba041bb995f0fe2e8fb3",
+        "match": true
+      },
+      "qwen2.5:7b": {
+        "frozen_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "live_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "match": true
+      }
+    },
+    "all_digests_match": true,
+    "mismatches": []
+  },
+  "trace_integrity_manifest_file": "pilot_traces.manifest.json",
+  "trace_file_sha256": "1aaa1976c47b5746ccc076f4be2470e5de1c2d7314e5275971500c88a75ac23d",
+  "rubric_results_csv_file": "pilot_rubric_v2_results.csv",
+  "rubric_results_csv_sha256": "3db0b1056d8e48f83097ac622185ea71bad8303caea2d53675531381d406895b"
+}

@@ -1,0 +1,23 @@
+{
+  "generated_at_utc": "2026-12-17T03:08:41.707846+00:00",
+  "git_commit": "fc66b66bc772fd52a3462657882e3de27b70a800",
+  "legacy_classifier_used": false,
+  "rubric_evaluator_version": "2.2.0",
+  "total_planned_cells": 216,
+  "skipped_existing_valid_cells": 0,
+  "executed_valid_cells": 216,
+  "executed_invalid_cells": 0,
+  "retries_used": 0,
+  "total_backoff_seconds": 0.0,
+  "db_backend": "postgres",
+  "valid_cell_rate": 1.0,
+  "avg_latency_ms": 2116.08,
+  "manifest_verified": true,
+  "rubric_evaluated_executions": 216,
+  "trace_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\phase9_option_b\\ablation_216\\pilot_traces.jsonl",
+  "csv_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\phase9_option_b\\ablation_216\\pilot_traces.csv",
+  "rubric_csv_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\phase9_option_b\\ablation_216\\pilot_rubric_v2_results.csv",
+  "manifest_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\phase9_option_b\\ablation_216\\pilot_traces.manifest.json",
+  "provenance_bundle_file": "C:\\Users\\triches\\Documents\\ProjetoTCC\\docs\\revision\\runs\\phase9_option_b\\ablation_216\\run_provenance_bundle.json",
+  "manifest_sha256": "1aaa1976c47b5746ccc076f4be2470e5de1c2d7314e5275971500c88a75ac23d"
+}

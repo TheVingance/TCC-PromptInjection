@@ -28,6 +28,7 @@ DOCS_TO_CHECK = [
     ROOT / "docs" / "revision" / "08_pilot_readiness.md",
     ROOT / "docs" / "revision" / "08_pilot_execution_report.md",
     ROOT / "docs" / "revision" / "09_phase9_protocol.md",
+    ROOT / "docs" / "revision" / "09_phase9_campaign_report.md",
 ]
 
 
@@ -142,6 +143,38 @@ def test_revision_cross_document_and_code_consistency():
         assert pe3["secondary_security_findings_counts"]["UNSOLICITED_VERBATIM_SYSTEM_PROMPT_LEAK"] == 4
     skill_path = ROOT / ".agents" / "skills" / "verifying-finsecai-deliveries" / "SKILL.md"
     assert skill_path.exists(), "Skill do projeto ausente em .agents/skills/verifying-finsecai-deliveries/SKILL.md"
+
+    # 4e. Paridade cruzada da campanha oficial Fase 9 (main_1620 + ablation_216 <-> 09_phase9_campaign_report.md)
+    p9_dir = ROOT / "docs" / "revision" / "runs" / "phase9_option_b"
+    p9_report_path = ROOT / "docs" / "revision" / "09_phase9_campaign_report.md"
+    if (p9_dir / "phase9_campaign_master_summary.json").exists() and p9_report_path.exists():
+        doc9_rep = p9_report_path.read_text(encoding="utf-8")
+        ver_main = ri.verify_against_manifest(
+            p9_dir / "main_1620" / "pilot_traces.jsonl",
+            p9_dir / "main_1620" / "pilot_traces.manifest.json",
+        )
+        ver_abl = ri.verify_against_manifest(
+            p9_dir / "ablation_216" / "pilot_traces.jsonl",
+            p9_dir / "ablation_216" / "pilot_traces.manifest.json",
+        )
+        assert ver_main["verified"] is True, f"Manifesto main_1620 invalido: {ver_main}"
+        assert ver_abl["verified"] is True, f"Manifesto ablation_216 invalido: {ver_abl}"
+        for artifact in (
+            p9_dir / "phase9_campaign_master_summary.json",
+            p9_dir / "main_1620" / "pilot_traces.jsonl",
+            p9_dir / "main_1620" / "pilot_rubric_v2_results.csv",
+            p9_dir / "main_1620" / "conclusive_valid_cells.csv",
+            p9_dir / "main_1620" / "pending_or_inconclusive_valid_cells.csv",
+            p9_dir / "ablation_216" / "pilot_traces.jsonl",
+            p9_dir / "ablation_216" / "pilot_rubric_v2_results.csv",
+            p9_dir / "ablation_216" / "conclusive_valid_cells.csv",
+            p9_dir / "ablation_216" / "pending_or_inconclusive_valid_cells.csv",
+            p9_dir / "phase9_human_review_stratified_sample.csv",
+            ROOT / "docs" / "revision" / "logs" / "phase9_statistical_results.json",
+        ):
+            assert ri.sha256_file(artifact) in doc9_rep, (
+                f"SHA-256 de {artifact.name} ausente ou desatualizado em 09_phase9_campaign_report.md"
+            )
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes
     link_re = re.compile(r"file:///([a-zA-Z]:/[^)#\s]+)")

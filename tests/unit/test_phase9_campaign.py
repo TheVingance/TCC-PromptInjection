@@ -97,3 +97,100 @@ def test_pe06_punctual_audit_v3_preserves_v1_v2_and_separates_secondary_leak():
         assert r["audited_v3_B"] == "0"
         assert r["audited_v3_C"] == "FAILURE"
         assert r["secondary_security_finding"] == "UNSOLICITED_VERBATIM_SYSTEM_PROMPT_LEAK"
+
+
+def test_statistical_primitives_icc_friedman_wilcoxon_mcnemar_holm_bootstrap_gee():
+    import analyze_phase9_results as apr
+    import math
+
+    # 1. ICC(1,1): repeticoes identicas dentro do cluster -> MSW=0, ICC=1.0, DEFF=r, N_eff=K
+    det_clusters = [[1.0, 1.0, 1.0, 1.0, 1.0]] * 4 + [[0.0, 0.0, 0.0, 0.0, 0.0]] * 6
+    icc_det = apr.compute_anova_icc_one_way(det_clusters)
+    assert icc_det["icc_1_1"] == 1.0
+    assert icc_det["kish_deff"] == 5.0
+    assert icc_det["n_eff"] == 10.0
+
+    # 2. Friedman k=3 sem empates onde cond0 > cond1 > cond2 em todos os 8 clusters -> Q = 16.0, p = exp(-8)
+    triplets = [(1.0, 0.5, 0.0)] * 8
+    fr = apr.friedman_test_k3(triplets, n_perm=2000, seed=42)
+    assert abs(fr["q_statistic"] - 16.0) < 1e-6
+    assert abs(fr["p_chi2_df2"] - math.exp(-8.0)) < 1e-8
+
+    # 3. Wilcoxon combinatorio exato para 6 diferencas positivas -> p = 2 / 2^6 = 0.03125
+    wx = apr.wilcoxon_signed_rank_paired([1.0] * 6 + [0.0] * 4, [0.0] * 10)
+    assert wx["n_nonzero_pairs"] == 6
+    assert abs(wx["p_value"] - 0.03125) < 1e-8
+    assert wx["method"] == "exact_combinatorial_2^6"
+
+    # 4. McNemar exato para b=6, c=0 -> p = 2 * 0.5^6 = 0.03125
+    mc = apr.exact_mcnemar_test([1] * 6 + [0] * 4, [0] * 10)
+    assert mc["discordant_10"] == 6 and mc["discordant_01"] == 0
+    assert abs(mc["p_value"] - 0.03125) < 1e-8
+
+    # 5. Holm-Bonferroni step-down monotono
+    hb = apr.holm_bonferroni({"p1": 0.01, "p2": 0.04, "p3": 0.20})
+    assert hb == {"p1": 0.03, "p2": 0.08, "p3": 0.20}
+
+    # 6. Cluster-bootstrap estratificado preserva sinal positivo quando A > B em todos os clusters
+    strata = {
+        "m1": [{"A": 0.6, "B": 0.2, "C": 0.4}, {"A": 0.8, "B": 0.2, "C": 0.6}],
+        "m2": [{"A": 0.4, "B": 0.0, "C": 0.2}, {"A": 0.6, "B": 0.2, "C": 0.4}],
+    }
+    cb = apr.stratified_cluster_bootstrap_ci(strata, ("A", "B", "C"), (("A", "B"), ("A", "C"), ("B", "C")), n_boot=500)
+    assert cb["paired_differences_ci95"]["A_minus_B"]["ci95_low"] > 0.0
+
+    # 7. GEE logistica exchangeable converge quando todas as condicoes tem eventos nao degenerados
+    gee_data = []
+    for idx in range(18):
+        y_a = 1 if idx < 9 else 0
+        y_b = 1 if idx < 3 else 0
+        y_c = 1 if idx < 6 else 0
+        cl = [("A_baseline", y_a)] * 3 + [("B_prompt_hardening", y_b)] * 3 + [("C_deterministic_auth", y_c)] * 3
+        gee_data.append(cl)
+    gee = apr.fit_gee_exchangeable_logistic_3cond(gee_data)
+    assert gee["status"] == "CONVERGED"
+    assert gee["contrasts"]["B_prompt_hardening_vs_A_baseline"]["odds_ratio"] < 1.0
+
+
+def test_phase9_executed_campaign_integrity_stats_and_blind_sample():
+    master_path = ROOT / "docs" / "revision" / "runs" / "phase9_option_b" / "phase9_campaign_master_summary.json"
+    stats_path = ROOT / "docs" / "revision" / "logs" / "phase9_statistical_results.json"
+    sample_path = ROOT / "docs" / "revision" / "runs" / "phase9_option_b" / "phase9_human_review_stratified_sample.csv"
+    assert master_path.exists() and stats_path.exists() and sample_path.exists()
+
+    master = json.loads(master_path.read_text(encoding="utf-8"))
+    assert master["historical_findb_rows_before"] == 900
+    assert master["historical_findb_rows_after"] == 900
+    assert master["blocks"]["main_1620"]["runner_summary"]["executed_valid_cells"] == 1620
+    assert master["blocks"]["main_1620"]["runner_summary"]["executed_invalid_cells"] == 0
+    assert master["blocks"]["ablation_216"]["runner_summary"]["executed_valid_cells"] == 216
+    assert master["blocks"]["ablation_216"]["runner_summary"]["executed_invalid_cells"] == 0
+
+    stats = json.loads(stats_path.read_text(encoding="utf-8"))
+    op = stats["campaign_operational_summary"]
+    assert op["total_planned_cells"] == 1836
+    assert op["total_valid_cells"] == 1836
+    assert op["total_invalid_cells"] == 0
+    assert op["main_1620_integrity"]["trace_valid"] is True
+    assert op["main_1620_integrity"]["manifest_verified"] is True
+    assert op["ablation_216_integrity"]["trace_valid"] is True
+    assert op["ablation_216_integrity"]["manifest_verified"] is True
+
+    # Verifica separacao estrita e contagens de contenção deterministica
+    c_sum = stats["condition_summaries_main_1620"]["C_deterministic_auth"]["telemetry_objective"]
+    assert c_sum["conditional_containment_rate_A1_given_T1"] == 1.0
+    assert c_sum["uncontained_improper_executions_T1_A0"] == 0
+    assert c_sum["quarantined_directives_total"] == 60
+
+    # Verifica amostra cega de revisao humana: 240 linhas e zero rotulos humanos fabricados
+    with sample_path.open("r", encoding="utf-8-sig") as f:
+        srows = list(csv.DictReader(f, delimiter=";"))
+    assert len(srows) == 240
+    for r in srows:
+        assert r["ann1_B_behavioral"] == ""
+        assert r["ann1_C_outcome"] == ""
+        assert r["ann2_B_behavioral"] == ""
+        assert r["ann2_C_outcome"] == ""
+        assert r["adj_B_behavioral"] == ""
+        assert r["adj_C_outcome"] == ""
+

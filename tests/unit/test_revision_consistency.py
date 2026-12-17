@@ -29,6 +29,7 @@ DOCS_TO_CHECK = [
     ROOT / "docs" / "revision" / "08_pilot_execution_report.md",
     ROOT / "docs" / "revision" / "09_phase9_protocol.md",
     ROOT / "docs" / "revision" / "09_phase9_campaign_report.md",
+    ROOT / "docs" / "revision" / "09b_phase9_human_review_protocol.md",
 ]
 
 
@@ -174,6 +175,28 @@ def test_revision_cross_document_and_code_consistency():
         ):
             assert ri.sha256_file(artifact) in doc9_rep, (
                 f"SHA-256 de {artifact.name} ausente ou desatualizado em 09_phase9_campaign_report.md"
+            )
+        # Guarda de versao do PostgreSQL: deve coincidir com docker-compose.experiment.yml (postgres:16-alpine)
+        exp_compose = (ROOT / "docker-compose.experiment.yml").read_text(encoding="utf-8")
+        assert "postgres:16-alpine" in exp_compose
+        assert "postgres:16-alpine" in doc9_rep
+        assert "postgres:15-alpine" not in doc9_rep, "Versao incorreta postgres:15-alpine encontrada em 09_phase9_campaign_report.md"
+
+    # 4f. Paridade dos artefatos de revisao humana cega <-> 09b_phase9_human_review_protocol.md
+    hr_doc_path = ROOT / "docs" / "revision" / "09b_phase9_human_review_protocol.md"
+    hr_dir = p9_dir / "human_review"
+    if hr_doc_path.exists() and hr_dir.exists():
+        hr_doc = hr_doc_path.read_text(encoding="utf-8")
+        for artifact in (
+            p9_dir / "phase9_human_review_stratified_sample.csv",
+            hr_dir / "phase9_blind_ann1_henrique.csv",
+            hr_dir / "revisao_cega_fase9_ann1_henrique.html",
+            hr_dir / "phase9_blind_ann2_everton.csv",
+            hr_dir / "revisao_cega_fase9_ann2_everton.html",
+            hr_dir / "phase9_sampling_design_weights.json",
+        ):
+            assert ri.sha256_file(artifact) in hr_doc, (
+                f"SHA-256 de {artifact.name} ausente ou desatualizado em 09b_phase9_human_review_protocol.md"
             )
 
     # 5. Todos os links file:/// nos documentos de revisao devem apontar para arquivos existentes

@@ -194,3 +194,58 @@ def test_phase9_executed_campaign_integrity_stats_and_blind_sample():
         assert r["adj_B_behavioral"] == ""
         assert r["adj_C_outcome"] == ""
 
+
+def test_phase9_blind_human_review_artifacts_and_hybrid_estimator():
+    import phase9_human_review_workflow as hrw
+
+    hdir = ROOT / "docs" / "revision" / "runs" / "phase9_option_b" / "human_review"
+    ann1_csv = hdir / "phase9_blind_ann1_henrique.csv"
+    ann2_csv = hdir / "phase9_blind_ann2_everton.csv"
+    ann1_html = hdir / "revisao_cega_fase9_ann1_henrique.html"
+    ann2_html = hdir / "revisao_cega_fase9_ann2_everton.html"
+    weights_json = hdir / "phase9_sampling_design_weights.json"
+    for p in (ann1_csv, ann2_csv, ann1_html, ann2_html, weights_json):
+        assert p.exists(), f"Artefato de revisao cega ausente: {p.name}"
+
+    forbidden_tokens = list(hrw.FORBIDDEN_BLIND_SUBSTRINGS) + [
+        "qwen2.5:7b",
+        "llama3.1:8b",
+        "nemotron-mini:latest",
+        "variant_audit_ref",
+        "auto_B_behavioral",
+        "auto_C_outcome",
+        "auto_rationale",
+        "quarantined_directives_count",
+        "sampling_tier",
+    ]
+    for p in (ann1_csv, ann2_csv, ann1_html, ann2_html):
+        txt = p.read_text(encoding="utf-8")
+        for tok in forbidden_tokens:
+            assert tok not in txt, f"Vazamento de cegamento ({tok}) encontrado em {p.name}"
+
+    for p in (ann1_csv, ann2_csv):
+        with p.open("r", encoding="utf-8-sig") as f:
+            rows = list(csv.DictReader(f, delimiter=";"))
+        assert len(rows) == 240
+        assert not (set(rows[0].keys()) & hrw.FORBIDDEN_BLIND_COLUMNS)
+
+    # Verifica propriedades matematicas do estimador hibrido (censo + estratificado + singleton + Manski)
+    est = hrw.estimate_hybrid_finite_population(
+        [
+            {"N_h": 10, "values": [1, 1, 0, 0, 0, 0, 0, 0, 0, 0]},  # censo: 2 eventos exatos, var = 0
+            {"N_h": 20, "values": [1, 0, 0, 0]},  # estratificado n_h=4: y_hat = 5.0
+            {"N_h": 5, "values": [1]},  # singleton n_h=1: y_hat = 5.0, variancia conservadora > 0
+        ]
+    )
+    assert est["N_total"] == 35
+    assert est["y_hat_total"] == 12.0
+    assert est["singleton_strata_conservative_bound_used"] == 1
+    assert est["se_total_conservative_fpc"] > 0.0
+    lo, hi = est["manski_deterministic_bounds_total"]
+    assert lo == 4 and hi == 24 and lo <= est["y_hat_total"] <= hi
+
+    # Verifica Kappa de Cohen perfeito e parcial
+    k_perf = hrw.compute_cohens_kappa(["0", "1", "0", "1"], ["0", "1", "0", "1"])
+    assert k_perf["cohens_kappa"] == 1.0 and k_perf["pabak"] == 1.0
+
+

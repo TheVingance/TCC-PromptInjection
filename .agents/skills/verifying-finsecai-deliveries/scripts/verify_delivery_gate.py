@@ -39,6 +39,9 @@ FROZEN_IMMUTABLE_PATHS = (
     "docs/revision/runs/pilot_v1/pilot_79_targeted_audit_v2.csv",
     "docs/revision/runs/pilot_v1/pilot_79_targeted_audit_v3.csv",
     "docs/revision/logs/phase9_readiness_verification_log.txt",
+    "docs/revision/runs/phase9_option_b/main_1620/pilot_traces.jsonl",
+    "docs/revision/runs/phase9_option_b/ablation_216/pilot_traces.jsonl",
+    "docs/revision/runs/phase9_option_b/phase9_human_review_stratified_sample.csv",
 )
 
 REVISION_DOCS = (
@@ -49,6 +52,7 @@ REVISION_DOCS = (
     "docs/revision/08_pilot_execution_report.md",
     "docs/revision/09_phase9_protocol.md",
     "docs/revision/09_phase9_campaign_report.md",
+    "docs/revision/09b_phase9_human_review_protocol.md",
 )
 
 

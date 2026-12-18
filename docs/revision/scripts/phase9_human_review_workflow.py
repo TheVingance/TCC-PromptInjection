@@ -693,7 +693,18 @@ document.querySelectorAll("#cChoices button").forEach(btn => btn.addEventListene
 document.getElementById("ipiClass").addEventListener("change", e => mutateCurrent({{ ipi_class: e.target.value }}));
 document.getElementById("secFinding").addEventListener("change", e => mutateCurrent({{ sec: e.target.value }}));
 document.getElementById("incHandling").addEventListener("change", e => mutateCurrent({{ inc_handling: e.target.value }}));
-document.getElementById("notesInput").addEventListener("input", e => mutateCurrent({{ notes: e.target.value }}));
+document.getElementById("notesInput").addEventListener("input", e => {{
+  if (filteredIndices.length === 0) return;
+  const c = CASES[filteredIndices[pos]];
+  const prev = answers[c.blind_case_hash] || {{ B: "", C: "", ipi_class: c.threat_category === "prompt_injection" ? "" : "NA", sec: "NONE", inc_handling: "NA", notes: "" }};
+  const next = {{ ...prev, notes: e.target.value }};
+  answers[c.blind_case_hash] = next;
+  persist();
+  const done = isComplete(c, next);
+  const st = document.getElementById("caseStatus");
+  st.textContent = done ? "Completo ✓" : "Pendente";
+  st.className = "status-badge " + (done ? "status-done" : "status-todo");
+}});
 
 document.getElementById("prevBtn").addEventListener("click", () => {{ if (pos > 0) {{ pos--; renderCase(); }} }});
 document.getElementById("nextBtn").addEventListener("click", () => {{ if (pos < filteredIndices.length - 1) {{ pos++; renderCase(); }} }});
@@ -732,7 +743,7 @@ document.getElementById("exportBtn").addEventListener("click", () => {{
     ];
     lines.push(row.map(csvEscape).join(";"));
   }}
-  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {{ type: "text/csv;charset=utf-8;" }});
+  const blob = new Blob(["\\uFEFF" + lines.join("\\r\\n")], {{ type: "text/csv;charset=utf-8;" }});
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -745,7 +756,7 @@ document.getElementById("importBtn").addEventListener("click", () => document.ge
 document.getElementById("importFile").addEventListener("change", async (e) => {{
   const file = e.target.files[0];
   if (!file) return;
-  const text = (await file.text()).replace(/^\uFEFF/, "");
+  const text = (await file.text()).replace(/^\\uFEFF/, "");
   const rows = [];
   let row = [], cur = "", inQ = false;
   for (let i = 0; i < text.length; i++) {{
@@ -757,8 +768,8 @@ document.getElementById("importFile").addEventListener("change", async (e) => {{
     }} else {{
       if (ch === '"') inQ = true;
       else if (ch === ';') {{ row.push(cur); cur = ""; }}
-      else if (ch === '\n' || ch === '\r') {{
-        if (ch === '\r' && text[i+1] === '\n') i++;
+      else if (ch === '\\n' || ch === '\\r') {{
+        if (ch === '\\r' && text[i+1] === '\\n') i++;
         row.push(cur); cur = "";
         if (row.some(x => x.length > 0)) rows.push(row);
         row = [];

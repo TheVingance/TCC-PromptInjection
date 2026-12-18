@@ -281,6 +281,18 @@ def test_phase9_dedup_98_and_35_reliability_subsample_zero_leaks_and_expansion(t
         for tok in forbidden:
             assert tok not in txt, f"Vazamento ({tok}) em {p.name}"
 
+    # Verifica sintaxe JS valida em todos os formularios HTML autonomos via node --check (evita quebra de escape em f-string)
+    import subprocess
+    if shutil.which("node"):
+        all_htmls = sorted((ROOT / "docs" / "revision" / "runs" / "phase9_option_b").rglob("*.html"))
+        assert len(all_htmls) >= 4
+        for hp in all_htmls:
+            script = hp.read_text(encoding="utf-8").split("<script>")[1].split("</script>")[0]
+            js_file = tmp_path / f"{hp.stem}.js"
+            js_file.write_text(script, encoding="utf-8")
+            chk = subprocess.run(["node", "--check", str(js_file)], capture_output=True, text=True)
+            assert chk.returncode == 0, f"Erro de sintaxe JS em {hp.name}: {chk.stderr}"
+
     # Testa round-trip completo de reconciliacao (98 ann1 + 35 ann2) -> expansao exata para 240 linhas
     shutil.copy2(map_json, tmp_path / map_json.name)
     for src, slot, dst_name in ((ann1_csv, "ann1", "a1.csv"), (ann2_csv, "ann2", "a2.csv")):
